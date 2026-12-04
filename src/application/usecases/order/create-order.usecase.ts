@@ -1,8 +1,10 @@
+
 import { inject, injectable } from 'tsyringe';
 import { Order, PaymentMethod } from '@core/entities/order.entity';
 import { OrderRepository } from '@core/repositories/order.repository';
 import { ProductRepository } from '@core/repositories/product.repository';
 import { PaymentService } from '@core/services/payment.service';
+import { LoggerService } from '@core/services/logger.service';
 import { NotFoundError } from '@core/errors/not-found.error';
 import { ConflictError } from '@core/errors/conflict.error';
 import { ValidationError } from '@core/errors/validation.error';
@@ -25,6 +27,8 @@ export class CreateOrderUseCase {
     private readonly orderRepository: OrderRepository,
     @inject(SERVICE_SYMBOLS.PaymentService)
     private readonly paymentService: PaymentService,
+    @inject(SERVICE_SYMBOLS.LoggerService)
+    private readonly logger: LoggerService,
   ) {}
 
   public async execute(input: CreateOrderInput): Promise<Order> {
@@ -32,18 +36,22 @@ export class CreateOrderUseCase {
       throw new ValidationError('El pedido debe tener al menos un producto');
     }
 
-    // Pre-validación con lectura simple: falla rápido antes de tocar la escritura.
-    // El chequeo vinculante contra condiciones de carrera ocurre de nuevo dentro
-    // de la transacción en OrderRepository.createWithStockDeduction.
+    // Pre-validación antes de la transacción.
     const lines = [];
+
     for (const item of input.items) {
       const product = await this.productRepository.findById(item.productId);
+
       if (!product || !product.isActive()) {
         throw new NotFoundError('Producto', item.productId);
       }
+
       if (product.getStock() < item.quantity) {
-        throw new ConflictError(`Stock insuficiente para el producto '${product.getName()}'`);
+        throw new ConflictError(
+          `Stock insuficiente para el producto '${product.getName()}'`,
+        );
       }
+
       lines.push({
         productId: new Uuid(item.productId),
         productName: product.getName(),
@@ -61,16 +69,50 @@ export class CreateOrderUseCase {
 
     const persisted = await this.orderRepository.createWithStockDeduction(order);
 
-    // El cobro se hace fuera de la transacción de DB: no conviene sostener
-    // locks de fila mientras se llama a una pasarela externa (aquí simulada).
+    // Observabilidad: pedido creado.
+    this.logger.info('order.created', {
+      event: 'order.created',
+      orderId: persisted.getId().getValue(),
+      userId: input.userId,
+      status: persisted.getStatus(),
+      paymentMethod: persisted.getPaymentMethod(),
+      itemsCount: input.items.length,
+      total: persisted.getTotal(),
+    });
+
+    // El cobro se realiza fuera de la transacción de DB.
     if (persisted.getPaymentMethod() === 'CARD') {
       const result = await this.paymentService.charge(persisted.getTotal());
+
       if (!result.success) {
+        // Observabilidad: pago rechazado.
+        this.logger.warn('order.payment_rejected', {
+          event: 'order.payment_rejected',
+          orderId: persisted.getId().getValue(),
+          userId: input.userId,
+          status: persisted.getStatus(),
+          paymentMethod: 'CARD',
+          reason: 'payment_rejected',
+        });
+
         throw new ValidationError('Pago con tarjeta rechazado');
       }
     }
 
+    const previousStatus = persisted.getStatus();
+
     persisted.transitionTo('PAGADO');
-    return this.orderRepository.update(persisted);
+
+    const updatedOrder = await this.orderRepository.update(persisted);
+
+    // Observabilidad: cambio de estado durante el checkout.
+    this.logger.info('order.status_changed', {
+      event: 'order.status_changed',
+      orderId: updatedOrder.getId().getValue(),
+      previousStatus,
+      newStatus: updatedOrder.getStatus(),
+    });
+
+    return updatedOrder;
   }
 }

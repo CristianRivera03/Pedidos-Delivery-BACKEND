@@ -26,11 +26,11 @@ const swaggerOptions = {
       },
     },
     servers: [
-      {
-        url: `http://localhost:${env.PORT}/api/v1`,
-        description: 'Servidor de desarrollo',
-      },
-    ],
+  {
+    url: '/api/v1',
+    description: 'Servidor actual',
+  },
+],
     components: {
       securitySchemes: {
         bearerAuth: {
