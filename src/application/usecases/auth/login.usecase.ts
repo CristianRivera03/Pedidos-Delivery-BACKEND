@@ -1,3 +1,4 @@
+
 import { inject, injectable } from 'tsyringe';
 
 import { RefreshToken } from '@core/entities/refresh-token.entity';
@@ -39,13 +40,32 @@ export class LoginUseCase {
   ) {}
 
   public async execute(dto: LoginDto): Promise<AuthResult> {
-    const user = await this.userRepository.findByEmail(dto.email.toLowerCase());
+    const user = await this.userRepository.findByEmail(
+      dto.email.toLowerCase(),
+    );
+
     if (!user || !user.isActive()) {
+      // Observabilidad: inicio de sesión fallido.
+      this.logger.warn('auth.login_failed', {
+        event: 'auth.login_failed',
+        reason: 'invalid_credentials',
+      });
+
       throw new UnauthorizedError('Invalid credentials');
     }
 
-    const passwordMatches = await this.hashService.compare(dto.password, user.getPasswordHash());
+    const passwordMatches = await this.hashService.compare(
+      dto.password,
+      user.getPasswordHash(),
+    );
+
     if (!passwordMatches) {
+      // Observabilidad: credenciales incorrectas.
+      this.logger.warn('auth.login_failed', {
+        event: 'auth.login_failed',
+        reason: 'invalid_credentials',
+      });
+
       throw new UnauthorizedError('Invalid credentials');
     }
 
@@ -54,9 +74,11 @@ export class LoginUseCase {
       email: user.getEmail().getValue(),
       role: user.getRole(),
     };
+
     const token = this.tokenService.sign(payload);
 
     const rawRefreshToken = this.refreshTokenService.generate();
+
     await this.refreshTokenRepository.create(
       new RefreshToken({
         id: new Uuid(),
@@ -68,7 +90,17 @@ export class LoginUseCase {
       }),
     );
 
-    this.logger.info('User logged in', { userId: user.getId().getValue() });
-    return { user, token, refreshToken: rawRefreshToken };
+    // Observabilidad: inicio de sesión exitoso.
+    this.logger.info('auth.login_succeeded', {
+      event: 'auth.login_succeeded',
+      userId: user.getId().getValue(),
+      role: user.getRole(),
+    });
+
+    return {
+      user,
+      token,
+      refreshToken: rawRefreshToken,
+    };
   }
 }
