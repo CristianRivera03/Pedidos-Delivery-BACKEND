@@ -47,6 +47,10 @@ export class CreateOrderUseCase {
         throw new NotFoundError('Producto', item.productId);
       }
 
+      if (!product.isAvailable()) {
+        throw new ConflictError(`El producto '${product.getName()}' está agotado`);
+      }
+
       if (product.getStock() < item.quantity) {
         throw new ConflictError(
           `Stock insuficiente para el producto '${product.getName()}'`,
@@ -89,7 +93,7 @@ export class CreateOrderUseCase {
       return persisted;
     }
 
-    // CARD: se persiste en CREADO, se cobra, y luego se confirma. La reversión del rechazo llega en C3.
+    // CARD: se persiste en CREADO, se cobra, y luego se confirma.
     const persisted = await this.orderRepository.createWithStockDeduction(order);
 
     // Observabilidad: pedido creado.
@@ -103,9 +107,15 @@ export class CreateOrderUseCase {
       total: persisted.getTotal(),
     });
 
-    const result = await this.paymentService.charge(persisted.getTotal());
+    let chargeSucceeded: boolean;
+    try {
+      const result = await this.paymentService.charge(persisted.getTotal());
+      chargeSucceeded = result.success;
+    } catch {
+      chargeSucceeded = false;
+    }
 
-    if (!result.success) {
+    if (!chargeSucceeded) {
       // Observabilidad: pago rechazado.
       this.logger.warn('order.payment_rejected', {
         event: 'order.payment_rejected',
@@ -115,6 +125,10 @@ export class CreateOrderUseCase {
         paymentMethod: 'CARD',
         reason: 'payment_rejected',
       });
+
+      // Revierte: el pedido queda CANCELADO y updateStatus devuelve el stock en la misma transacción.
+      persisted.transitionTo('CANCELADO');
+      await this.orderRepository.updateStatus(persisted, 'CREADO');
 
       throw new ValidationError('Pago con tarjeta rechazado');
     }

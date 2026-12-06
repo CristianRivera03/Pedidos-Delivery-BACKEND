@@ -92,6 +92,7 @@ export class OrderPrismaRepository implements OrderRepository {
           where: {
             id: productId,
             isActive: true,
+            isAvailable: true,
             deletedAt: null,
             stock: { gte: item.getQuantity() },
           },
@@ -102,6 +103,9 @@ export class OrderPrismaRepository implements OrderRepository {
           const product = await tx.product.findUnique({ where: { id: productId } });
           if (!product || product.deletedAt || !product.isActive) {
             throw new NotFoundError('Producto', productId);
+          }
+          if (!product.isAvailable) {
+            throw new ConflictError(`El producto '${product.name}' está agotado`);
           }
           throw new ConflictError(`Stock insuficiente para el producto '${product.name}'`);
         }

@@ -56,6 +56,16 @@ export const updateProductSchema = z.object({
   }),
 });
 
+export const updateProductAvailabilitySchema = z.object({
+  params: z.object({
+    id: z.string().uuid('ID de producto inválido (debe ser UUID)'),
+  }),
+  body: z.object({
+    isAvailable: z.boolean(),
+  }),
+});
+
 export type CreateProductInput = z.infer<typeof createProductSchema>['body'];
 export type UpdateProductInput = z.infer<typeof updateProductSchema>['body'];
 export type ListProductsQuery = z.infer<typeof listProductsQuerySchema>['query'];
+export type UpdateProductAvailabilityInput = z.infer<typeof updateProductAvailabilitySchema>['body'];

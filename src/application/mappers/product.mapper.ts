@@ -10,6 +10,7 @@ export interface ProductDto {
   stock: number;
   imageUrl: string | null;
   isActive: boolean;
+  isAvailable: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -25,6 +26,7 @@ export class ProductMapper {
       stock: product.getStock(),
       imageUrl: product.getImageUrl(),
       isActive: product.isActive(),
+      isAvailable: product.isAvailable(),
       createdAt: toElSalvadorIsoString(product.getCreatedAt()),
       updatedAt: toElSalvadorIsoString(product.getUpdatedAt()),
     };

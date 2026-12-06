@@ -7,6 +7,7 @@ import {
   createProductSchema,
   listProductsQuerySchema,
   productIdParamSchema,
+  updateProductAvailabilitySchema,
   updateProductSchema,
 } from '@interfaces/http/validators/product.validator';
 
@@ -98,7 +99,7 @@ export function buildProductRoutes(): Router {
    *       500:
    *         $ref: '#/components/responses/InternalServerError'
    *   post:
-   *     summary: Crear un nuevo producto (ADMIN o RESTAURANT)
+   *     summary: Crear un nuevo producto (solo ADMIN)
    *     tags: [Products]
    *     security:
    *       - bearerAuth: []
@@ -175,7 +176,7 @@ export function buildProductRoutes(): Router {
    *       404:
    *         $ref: '#/components/responses/NotFound'
    *   patch:
-   *     summary: Actualizar un producto (ADMIN o RESTAURANT)
+   *     summary: Actualizar un producto (solo ADMIN)
    *     tags: [Products]
    *     security:
    *       - bearerAuth: []
@@ -214,7 +215,7 @@ export function buildProductRoutes(): Router {
    *       404:
    *         $ref: '#/components/responses/NotFound'
    *   delete:
-   *     summary: Eliminar un producto (ADMIN o RESTAURANT)
+   *     summary: Eliminar un producto (solo ADMIN)
    *     tags: [Products]
    *     security:
    *       - bearerAuth: []
@@ -244,15 +245,35 @@ export function buildProductRoutes(): Router {
   router.post(
     '/',
     authGuard,
-    authorize('ADMIN', 'RESTAURANT'),
+    authorize('ADMIN'),
     validate(createProductSchema, 'body'),
     (req, res, next) => controller.create(req, res).catch(next),
+  );
+
+  /**
+   * @openapi
+   * /products/{id}/availability:
+   *   patch:
+   *     summary: Marcar un producto como agotado o disponible (ADMIN o RESTAURANT)
+   *     tags: [Products]
+   *     security:
+   *       - bearerAuth: []
+   *     responses:
+   *       200:
+   *         description: Disponibilidad actualizada
+   */
+  router.patch(
+    '/:id/availability',
+    authGuard,
+    authorize('ADMIN', 'RESTAURANT'),
+    validateAll(updateProductAvailabilitySchema),
+    (req, res, next) => controller.updateAvailability(req, res).catch(next),
   );
 
   router.patch(
     '/:id',
     authGuard,
-    authorize('ADMIN', 'RESTAURANT'),
+    authorize('ADMIN'),
     validateAll(updateProductSchema),
     (req, res, next) => controller.update(req, res).catch(next),
   );
@@ -260,7 +281,7 @@ export function buildProductRoutes(): Router {
   router.delete(
     '/:id',
     authGuard,
-    authorize('ADMIN', 'RESTAURANT'),
+    authorize('ADMIN'),
     validate(productIdParamSchema, 'params'),
     (req, res, next) => controller.delete(req, res).catch(next),
   );

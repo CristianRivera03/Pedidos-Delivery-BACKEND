@@ -30,14 +30,11 @@ export class OrderInMemoryRepository implements OrderRepository {
     return user ? { id: user.getId().getValue(), name: user.getName(), phone: user.getPhone() } : null;
   }
 
-  // El repositorio Prisma siempre devuelve objetos frescos desde la consulta;
-  // aquí reconstruimos el Order para que customer/deliveryUser reflejen el
-  // estado actual sin mutar el objeto guardado en el Map.
+  // El repositorio Prisma siempre devuelve objetos frescos desde la consulta,
+  // desacoplados de la fila en la base. Reconstruimos el Order aquí también
+  // (con o sin userRepository) para que un caso de uso nunca mute por accidente
+  // el objeto guardado en el Map antes de que el repositorio confirme el cambio.
   private async attachParties(order: Order): Promise<Order> {
-    if (!this.userRepository) {
-      return order;
-    }
-
     const customer = await this.toParty(order.getUserId().getValue());
     const deliveryUser = await this.toParty(order.getDeliveryUserId()?.getValue());
 
@@ -123,6 +120,9 @@ export class OrderInMemoryRepository implements OrderRepository {
       const product = await this.productRepository.findById(item.getProductId().getValue());
       if (!product || !product.isActive()) {
         throw new NotFoundError('Producto', item.getProductId().getValue());
+      }
+      if (!product.isAvailable()) {
+        throw new ConflictError(`El producto '${product.getName()}' está agotado`);
       }
       if (product.getStock() < item.getQuantity()) {
         throw new ConflictError(`Stock insuficiente para el producto '${product.getName()}'`);

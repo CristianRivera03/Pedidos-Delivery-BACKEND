@@ -20,6 +20,7 @@ import { CreateProductUseCase } from '@application/usecases/product/create-produ
 import { GetProductUseCase } from '@application/usecases/product/get-product.usecase';
 import { ListProductsUseCase } from '@application/usecases/product/list-products.usecase';
 import { UpdateProductUseCase } from '@application/usecases/product/update-product.usecase';
+import { UpdateProductAvailabilityUseCase } from '@application/usecases/product/update-product-availability.usecase';
 import { DeleteProductUseCase } from '@application/usecases/product/delete-product.usecase';
 
 import { CreateOrderUseCase } from '@application/usecases/order/create-order.usecase';
@@ -136,6 +137,9 @@ export function registerDependencies(): void {
   }
   if (!container.isRegistered(USE_CASE_SYMBOLS.UpdateProductUseCase)) {
     container.registerSingleton(USE_CASE_SYMBOLS.UpdateProductUseCase, UpdateProductUseCase);
+  }
+  if (!container.isRegistered(USE_CASE_SYMBOLS.UpdateProductAvailabilityUseCase)) {
+    container.registerSingleton(USE_CASE_SYMBOLS.UpdateProductAvailabilityUseCase, UpdateProductAvailabilityUseCase);
   }
   if (!container.isRegistered(USE_CASE_SYMBOLS.DeleteProductUseCase)) {
     container.registerSingleton(USE_CASE_SYMBOLS.DeleteProductUseCase, DeleteProductUseCase);

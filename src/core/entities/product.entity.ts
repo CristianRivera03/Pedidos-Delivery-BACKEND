@@ -10,6 +10,7 @@ export interface ProductProps {
   stock: number;
   imageUrl?: string | null;
   isActive: boolean;
+  isAvailable: boolean;
   deletedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -24,6 +25,7 @@ export class Product {
   private _stock: number;
   private _imageUrl: string | null;
   private _isActive: boolean;
+  private _isAvailable: boolean;
   private _deletedAt: Date | null;
   private readonly _createdAt: Date;
   private _updatedAt: Date;
@@ -41,6 +43,7 @@ export class Product {
     this._stock = Number(props.stock);
     this._imageUrl = props.imageUrl?.trim() || null;
     this._isActive = props.isActive;
+    this._isAvailable = props.isAvailable;
     this._deletedAt = props.deletedAt ?? null;
     this._createdAt = props.createdAt;
     this._updatedAt = props.updatedAt;
@@ -64,6 +67,7 @@ export class Product {
       stock: props.stock,
       imageUrl: props.imageUrl,
       isActive: true,
+      isAvailable: true,
       deletedAt: null,
       createdAt: now,
       updatedAt: now,
@@ -130,6 +134,11 @@ export class Product {
     this._updatedAt = new Date();
   }
 
+  public setAvailability(value: boolean): void {
+    this._isAvailable = value;
+    this._updatedAt = new Date();
+  }
+
   public activate(): void {
     this._isActive = true;
     this._updatedAt = new Date();
@@ -187,6 +196,10 @@ export class Product {
 
   public isActive(): boolean {
     return this._isActive;
+  }
+
+  public isAvailable(): boolean {
+    return this._isAvailable;
   }
 
   public getDeletedAt(): Date | null {
