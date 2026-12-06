@@ -41,6 +41,7 @@ import { JwtTokenService } from '@infrastructure/services/jwt.token.service';
 import { CryptoRefreshTokenService } from '@infrastructure/services/crypto.refresh-token.service';
 import { PinoLoggerService } from '@infrastructure/services/pino.logger.service';
 import { FakePaymentService } from '@infrastructure/services/fake-payment.service';
+import { SocketIoEventPublisher } from '@infrastructure/realtime/socket-io.event-publisher';
 
 import { REPOSITORY_SYMBOLS, SERVICE_SYMBOLS, USE_CASE_SYMBOLS } from './symbols';
 
@@ -63,6 +64,9 @@ export function registerDependencies(): void {
   }
   if (!container.isRegistered(SERVICE_SYMBOLS.PaymentService)) {
     container.registerSingleton(SERVICE_SYMBOLS.PaymentService, FakePaymentService);
+  }
+  if (!container.isRegistered(SERVICE_SYMBOLS.EventPublisher)) {
+    container.registerSingleton(SERVICE_SYMBOLS.EventPublisher, SocketIoEventPublisher);
   }
 
   if (!container.isRegistered(REPOSITORY_SYMBOLS.UserRepository)) {

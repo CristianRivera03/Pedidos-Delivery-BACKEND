@@ -4,16 +4,15 @@ import cors from 'cors';
 import helmet from 'helmet';
 import pinoHttp from 'pino-http';
 
-import {
-  correlationIdMiddleware,
-  CORRELATION_HEADER,
-} from '@interfaces/http/middlewares/correlation-id.middleware';
+import { correlationIdMiddleware } from '@interfaces/http/middlewares/correlation-id.middleware';
 
 import { requestContextMiddleware } from '@interfaces/http/middlewares/request-context.middleware';
 
 import { container, registerDependencies } from '@infrastructure/config/di/container';
 import { SERVICE_SYMBOLS } from '@infrastructure/config/di/symbols';
 import { PinoLoggerService } from '@infrastructure/services/pino.logger.service';
+import { buildCorsOptions } from '@infrastructure/config/cors';
+import { env } from '@infrastructure/config/env';
 
 import { buildApiRoutes } from '@interfaces/http/routes';
 import { buildHealthRoutes } from '@interfaces/http/routes/health.routes';
@@ -32,18 +31,13 @@ export function createApp(): Application {
 
   const app = express();
 
-  app.set('trust proxy', 1);
+  app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
   app.use(correlationIdMiddleware);
 
   app.use(helmet());
 
-  app.use(
-    cors({
-      allowedHeaders: ['Content-Type', 'Authorization', CORRELATION_HEADER],
-      exposedHeaders: [CORRELATION_HEADER],
-    }),
-  );
+  app.use(cors(buildCorsOptions()));
 
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true }));

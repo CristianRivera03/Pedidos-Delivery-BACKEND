@@ -25,6 +25,12 @@ const envSchema = z
 
     LOGIN_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
     LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
+
+    CORS_ORIGINS: z
+      .string()
+      .default('http://localhost:5173')
+      .transform((v) => v.split(',').map((o) => o.trim()).filter(Boolean)),
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   })
   .refine(
     (data) =>
@@ -32,6 +38,13 @@ const envSchema = z
     {
       message: 'DIRECT_URL is required when USE_LOCAL_DB=false (needed for Prisma Migrate)',
       path: ['DIRECT_URL'],
+    },
+  )
+  .refine(
+    (data) => data.NODE_ENV !== 'production' || process.env.CORS_ORIGINS,
+    {
+      message: 'CORS_ORIGINS is required when NODE_ENV=production',
+      path: ['CORS_ORIGINS'],
     },
   );
 

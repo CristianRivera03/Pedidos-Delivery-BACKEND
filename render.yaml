@@ -24,3 +24,7 @@ services:
         value: "10"
       - key: LOG_LEVEL
         value: info
+      - key: CORS_ORIGINS
+        value: https://app-delivery-frontend.netlify.app
+      - key: TRUST_PROXY_HOPS
+        value: "1"

@@ -13,6 +13,7 @@ export const SERVICE_SYMBOLS = {
   LoggerService: Symbol.for('LoggerService'),
   PrismaClient: Symbol.for('PrismaClient'),
   PaymentService: Symbol.for('PaymentService'),
+  EventPublisher: Symbol.for('EventPublisher'),
 } as const;
 
 export const USE_CASE_SYMBOLS = {
