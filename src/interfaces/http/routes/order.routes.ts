@@ -27,11 +27,12 @@ export function buildOrderRoutes(): Router {
    * @openapi
    * /orders:
    *   post:
-   *     summary: Checkout — crea un pedido (CUSTOMER)
-   *     description: Crea la orden de forma atómica (cabecera + detalle + descuento de inventario) y la marca como CONFIRMADO automáticamente (CARD vía pasarela simulada, CASH contra entrega).
-   *     tags: [Orders]
+   *     summary: Checkout — crear un pedido (CUSTOMER)
+   *     description: Crea el pedido y descuenta stock. CASH se confirma para pago contra entrega; CARD se confirma tras el cobro simulado. Si CARD se rechaza, cancela el pedido y devuelve el stock.
+   *     tags:
+   *     - Orders
    *     security:
-   *       - bearerAuth: []
+   *     - bearerAuth: []
    *     requestBody:
    *       required: true
    *       content:
@@ -39,68 +40,139 @@ export function buildOrderRoutes(): Router {
    *           schema:
    *             $ref: '#/components/schemas/CreateOrderRequest'
    *     responses:
-   *       201:
-   *         description: Pedido creado y pagado exitosamente
+   *       '201':
+   *         description: Pedido creado y confirmado
    *         content:
    *           application/json:
    *             schema:
    *               type: object
+   *               required:
+   *               - success
+   *               - statusCode
+   *               - data
+   *               - timestamp
+   *               - path
    *               properties:
    *                 success:
    *                   type: boolean
    *                   example: true
+   *                 statusCode:
+   *                   type: integer
+   *                   example: 201
    *                 data:
    *                   $ref: '#/components/schemas/Order'
-   *       400:
-   *         $ref: '#/components/responses/BadRequest'
-   *       401:
+   *                 timestamp:
+   *                   type: string
+   *                   format: date-time
+   *                 path:
+   *                   type: string
+   *       '400':
+   *         description: Validación inválida o pago con tarjeta rechazado
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *       '401':
    *         $ref: '#/components/responses/Unauthorized'
-   *       403:
+   *       '403':
    *         $ref: '#/components/responses/Forbidden'
-   *       404:
-   *         description: Producto no encontrado
+   *       '404':
+   *         $ref: '#/components/responses/NotFound'
+   *       '409':
+   *         description: Producto agotado o stock insuficiente
    *         content:
    *           application/json:
    *             schema:
    *               $ref: '#/components/schemas/ErrorResponse'
-   *       409:
-   *         description: Stock insuficiente para uno o más productos
-   *         content:
-   *           application/json:
-   *             schema:
-   *               $ref: '#/components/schemas/ErrorResponse'
+   *       '500':
+   *         $ref: '#/components/responses/InternalServerError'
    *   get:
    *     summary: Listar pedidos
-   *     description: CUSTOMER solo ve sus propios pedidos; ADMIN, DELIVERY y RESTAURANT ven todos.
-   *     tags: [Orders]
+   *     description: CUSTOMER solo ve sus pedidos. DELIVERY ve los asignados a él y la bolsa sin repartidor en CONFIRMADO, EN_PREPARACION o LISTO. RESTAURANT ve la cola en esos tres estados. ADMIN ve todos.
+   *     tags:
+   *     - Orders
    *     security:
-   *       - bearerAuth: []
+   *     - bearerAuth: []
    *     parameters:
-   *       - in: query
-   *         name: status
-   *         schema:
-   *           $ref: '#/components/schemas/OrderStatus'
-   *       - in: query
-   *         name: userId
-   *         schema:
-   *           type: string
-   *           format: uuid
-   *         description: Filtrar por cliente (ignorado si el solicitante es CUSTOMER)
-   *       - in: query
-   *         name: page
-   *         schema:
-   *           type: integer
-   *           default: 1
-   *       - in: query
-   *         name: limit
-   *         schema:
-   *           type: integer
-   *           default: 10
+   *     - in: query
+   *       name: status
+   *       schema:
+   *         $ref: '#/components/schemas/OrderStatus'
+   *       description: Filtrar por estado.
+   *     - in: query
+   *       name: userId
+   *       schema:
+   *         type: string
+   *         format: uuid
+   *       description: Filtrar por cliente; solo ADMIN puede elegir libremente este filtro.
+   *     - in: query
+   *       name: page
+   *       schema:
+   *         type: integer
+   *         default: 1
+   *         minimum: 1
+   *       description: Número de página.
+   *     - in: query
+   *       name: limit
+   *       schema:
+   *         type: integer
+   *         default: 10
+   *         minimum: 1
+   *         maximum: 100
+   *       description: Cantidad por página.
    *     responses:
-   *       200:
-   *         description: Lista de pedidos con metadata de paginación
-   *       401:
+   *       '200':
+   *         description: Lista paginada de pedidos
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               required:
+   *               - success
+   *               - statusCode
+   *               - data
+   *               - timestamp
+   *               - path
+   *               - pagination
+   *               properties:
+   *                 success:
+   *                   type: boolean
+   *                   example: true
+   *                 statusCode:
+   *                   type: integer
+   *                   example: 200
+   *                 data:
+   *                   type: array
+   *                   items:
+   *                     $ref: '#/components/schemas/Order'
+   *                 timestamp:
+   *                   type: string
+   *                   format: date-time
+   *                 path:
+   *                   type: string
+   *                 pagination:
+   *                   type: object
+   *                   properties:
+   *                     page:
+   *                       type: integer
+   *                     limit:
+   *                       type: integer
+   *                     totalItems:
+   *                       type: integer
+   *                     totalPages:
+   *                       type: integer
+   *                     hasNextPage:
+   *                       type: boolean
+   *                     hasPreviousPage:
+   *                       type: boolean
+   *       '400':
+   *         $ref: '#/components/responses/BadRequest'
+   *       '401':
    *         $ref: '#/components/responses/Unauthorized'
+   *       '403':
+   *         $ref: '#/components/responses/Forbidden'
+   *       '500':
+   *         $ref: '#/components/responses/InternalServerError'
    */
   router.post(
     '/',
@@ -123,16 +195,44 @@ export function buildOrderRoutes(): Router {
    * /orders/metrics:
    *   get:
    *     summary: Métricas del día para el Dashboard (ADMIN)
-   *     tags: [Orders]
+   *     description: Calcula métricas reales del día en la zona horaria de El Salvador. Incluye conteos actuales por estado activo y clientes activos.
+   *     tags:
+   *     - Orders
    *     security:
-   *       - bearerAuth: []
+   *     - bearerAuth: []
    *     responses:
-   *       200:
-   *         description: Métricas del día (hora de El Salvador)
-   *       401:
+   *       '200':
+   *         description: Métricas calculadas
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               required:
+   *               - success
+   *               - statusCode
+   *               - data
+   *               - timestamp
+   *               - path
+   *               properties:
+   *                 success:
+   *                   type: boolean
+   *                   example: true
+   *                 statusCode:
+   *                   type: integer
+   *                   example: 200
+   *                 data:
+   *                   $ref: '#/components/schemas/OrderMetrics'
+   *                 timestamp:
+   *                   type: string
+   *                   format: date-time
+   *                 path:
+   *                   type: string
+   *       '401':
    *         $ref: '#/components/responses/Unauthorized'
-   *       403:
+   *       '403':
    *         $ref: '#/components/responses/Forbidden'
+   *       '500':
+   *         $ref: '#/components/responses/InternalServerError'
    */
   router.get(
     '/metrics',
@@ -146,36 +246,55 @@ export function buildOrderRoutes(): Router {
    * /orders/{id}:
    *   get:
    *     summary: Obtener un pedido por ID
-   *     description: El dueño del pedido (CUSTOMER) o ADMIN/DELIVERY/RESTAURANT pueden consultarlo.
-   *     tags: [Orders]
+   *     description: ADMIN puede consultar todos; CUSTOMER solo los propios; DELIVERY solo los asignados a él o disponibles en la bolsa; RESTAURANT solo la cola de cocina (CONFIRMADO, EN_PREPARACION, LISTO).
+   *     tags:
+   *     - Orders
    *     security:
-   *       - bearerAuth: []
+   *     - bearerAuth: []
    *     parameters:
-   *       - in: path
-   *         name: id
-   *         required: true
-   *         schema:
-   *           type: string
-   *           format: uuid
+   *     - in: path
+   *       name: id
+   *       required: true
+   *       schema:
+   *         type: string
+   *         format: uuid
    *     responses:
-   *       200:
+   *       '200':
    *         description: Pedido encontrado
    *         content:
    *           application/json:
    *             schema:
    *               type: object
+   *               required:
+   *               - success
+   *               - statusCode
+   *               - data
+   *               - timestamp
+   *               - path
    *               properties:
    *                 success:
    *                   type: boolean
    *                   example: true
+   *                 statusCode:
+   *                   type: integer
+   *                   example: 200
    *                 data:
    *                   $ref: '#/components/schemas/Order'
-   *       401:
+   *                 timestamp:
+   *                   type: string
+   *                   format: date-time
+   *                 path:
+   *                   type: string
+   *       '400':
+   *         $ref: '#/components/responses/BadRequest'
+   *       '401':
    *         $ref: '#/components/responses/Unauthorized'
-   *       403:
+   *       '403':
    *         $ref: '#/components/responses/Forbidden'
-   *       404:
+   *       '404':
    *         $ref: '#/components/responses/NotFound'
+   *       '500':
+   *         $ref: '#/components/responses/InternalServerError'
    */
   router.get(
     '/:id',
@@ -189,23 +308,19 @@ export function buildOrderRoutes(): Router {
    * @openapi
    * /orders/{id}/status:
    *   patch:
-   *     summary: Actualizar el estado de un pedido (ciclo de vida)
-   *     description: |
-   *       Avanza el pedido en su máquina de estados finita.
-   *       - EN_PREPARACION / LISTO → ADMIN o RESTAURANT
-   *       - EN_CAMINO / ENTREGADO → ADMIN o DELIVERY
-   *       - CANCELADO → ADMIN o el CUSTOMER dueño del pedido (solo antes de EN_CAMINO)
-   *       CONFIRMADO/CREADO no son destinos válidos aquí (solo se asignan durante el checkout).
-   *     tags: [Orders]
+   *     summary: Actualizar el estado de un pedido
+   *     description: 'Flujo: CONFIRMADO → EN_PREPARACION → LISTO → EN_CAMINO → ENTREGADO. ADMIN o RESTAURANT pasan a EN_PREPARACION y LISTO. ADMIN o DELIVERY asignado pasan a EN_CAMINO y ENTREGADO; para iniciar ruta es obligatorio un repartidor. CUSTOMER dueño solo cancela en CONFIRMADO; ADMIN puede cancelar antes de EN_CAMINO. La cancelación devuelve inventario. CREADO y CONFIRMADO no son destinos de este endpoint.'
+   *     tags:
+   *     - Orders
    *     security:
-   *       - bearerAuth: []
+   *     - bearerAuth: []
    *     parameters:
-   *       - in: path
-   *         name: id
-   *         required: true
-   *         schema:
-   *           type: string
-   *           format: uuid
+   *     - in: path
+   *       name: id
+   *       required: true
+   *       schema:
+   *         type: string
+   *         format: uuid
    *     requestBody:
    *       required: true
    *       content:
@@ -213,30 +328,52 @@ export function buildOrderRoutes(): Router {
    *           schema:
    *             $ref: '#/components/schemas/UpdateOrderStatusRequest'
    *     responses:
-   *       200:
+   *       '200':
    *         description: Estado actualizado
    *         content:
    *           application/json:
    *             schema:
    *               type: object
+   *               required:
+   *               - success
+   *               - statusCode
+   *               - data
+   *               - timestamp
+   *               - path
    *               properties:
    *                 success:
    *                   type: boolean
    *                   example: true
+   *                 statusCode:
+   *                   type: integer
+   *                   example: 200
    *                 data:
    *                   $ref: '#/components/schemas/Order'
-   *       400:
-   *         description: Transición de estado inválida
+   *                 timestamp:
+   *                   type: string
+   *                   format: date-time
+   *                 path:
+   *                   type: string
+   *       '400':
+   *         description: Validación o transición inválida
    *         content:
    *           application/json:
    *             schema:
    *               $ref: '#/components/schemas/ErrorResponse'
-   *       401:
+   *       '401':
    *         $ref: '#/components/responses/Unauthorized'
-   *       403:
+   *       '403':
    *         $ref: '#/components/responses/Forbidden'
-   *       404:
+   *       '404':
    *         $ref: '#/components/responses/NotFound'
+   *       '409':
+   *         description: El pedido cambió de estado durante la operación
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *       '500':
+   *         $ref: '#/components/responses/InternalServerError'
    */
   router.patch(
     '/:id/status',
@@ -250,13 +387,66 @@ export function buildOrderRoutes(): Router {
    * @openapi
    * /orders/{id}/accept:
    *   patch:
-   *     summary: El repartidor acepta un pedido de la bolsa
-   *     tags: [Orders]
+   *     summary: Aceptar un pedido de la bolsa (DELIVERY)
+   *     description: El repartidor activo y libre acepta un pedido sin asignar en CONFIRMADO, EN_PREPARACION o LISTO. Registra deliveryAcceptedAt sin cambiar el estado. No requiere cuerpo. Si dos repartidores compiten por el pedido, solo uno lo obtiene.
+   *     tags:
+   *     - Orders
    *     security:
-   *       - bearerAuth: []
+   *     - bearerAuth: []
+   *     parameters:
+   *     - in: path
+   *       name: id
+   *       required: true
+   *       schema:
+   *         type: string
+   *         format: uuid
    *     responses:
-   *       200:
+   *       '200':
    *         description: Pedido aceptado
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               required:
+   *               - success
+   *               - statusCode
+   *               - data
+   *               - timestamp
+   *               - path
+   *               properties:
+   *                 success:
+   *                   type: boolean
+   *                   example: true
+   *                 statusCode:
+   *                   type: integer
+   *                   example: 200
+   *                 data:
+   *                   $ref: '#/components/schemas/Order'
+   *                 timestamp:
+   *                   type: string
+   *                   format: date-time
+   *                 path:
+   *                   type: string
+   *       '400':
+   *         description: ID inválido o pedido fuera de la bolsa
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *       '401':
+   *         $ref: '#/components/responses/Unauthorized'
+   *       '403':
+   *         $ref: '#/components/responses/Forbidden'
+   *       '404':
+   *         $ref: '#/components/responses/NotFound'
+   *       '409':
+   *         description: Otro repartidor ya aceptó el pedido o el solicitante tiene una entrega en curso
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *       '500':
+   *         $ref: '#/components/responses/InternalServerError'
    */
   router.patch(
     '/:id/accept',
@@ -270,13 +460,76 @@ export function buildOrderRoutes(): Router {
    * @openapi
    * /orders/{id}/assign:
    *   patch:
-   *     summary: ADMIN reasigna el repartidor de un pedido (respaldo)
-   *     tags: [Orders]
+   *     summary: Asignar o reasignar repartidor (ADMIN)
+   *     description: Asignación de respaldo a un repartidor activo y libre. Solo para pedidos en CONFIRMADO, EN_PREPARACION o LISTO. Registra deliveryAcceptedAt sin cambiar el estado.
+   *     tags:
+   *     - Orders
    *     security:
-   *       - bearerAuth: []
+   *     - bearerAuth: []
+   *     parameters:
+   *     - in: path
+   *       name: id
+   *       required: true
+   *       schema:
+   *         type: string
+   *         format: uuid
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/AssignOrderDeliveryRequest'
    *     responses:
-   *       200:
-   *         description: Repartidor reasignado
+   *       '200':
+   *         description: Repartidor asignado
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               required:
+   *               - success
+   *               - statusCode
+   *               - data
+   *               - timestamp
+   *               - path
+   *               properties:
+   *                 success:
+   *                   type: boolean
+   *                   example: true
+   *                 statusCode:
+   *                   type: integer
+   *                   example: 200
+   *                 data:
+   *                   $ref: '#/components/schemas/Order'
+   *                 timestamp:
+   *                   type: string
+   *                   format: date-time
+   *                 path:
+   *                   type: string
+   *       '400':
+   *         description: Datos inválidos, usuario no es repartidor activo o estado no asignable
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *       '401':
+   *         $ref: '#/components/responses/Unauthorized'
+   *       '403':
+   *         $ref: '#/components/responses/Forbidden'
+   *       '404':
+   *         description: Pedido o repartidor no encontrado
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *       '409':
+   *         description: Repartidor ocupado o pedido cambió de estado
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ErrorResponse'
+   *       '500':
+   *         $ref: '#/components/responses/InternalServerError'
    */
   router.patch(
     '/:id/assign',
