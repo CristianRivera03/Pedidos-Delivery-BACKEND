@@ -1,49 +1,104 @@
 name: CI Backend
-
 on:
   push:
-    branches: [ main, development ]
+    branches: [main, development, feat/ci-production-backend]
   pull_request:
-    branches: [ main, development ]
-
+    branches: [main, development]
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   validate:
     name: Lint, Typecheck, Test & Build
     runs-on: ubuntu-latest
-
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: delivery_ci_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
-      DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/delivery_db?schema=public"
-      DIRECT_URL: "postgresql://postgres:postgres@localhost:5432/delivery_db?schema=public"
-      JWT_SECRET: "ci-test-jwt-secret-minimum-32-chars-long"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/delivery_ci_test?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/delivery_ci_test?schema=public
+      LOCAL_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/delivery_ci_test?schema=public
+      JWT_SECRET: ci-only-jwt-secret-minimum-32-chars-long
       PORT: 3000
       NODE_ENV: test
-      USE_LOCAL_DB: "true"
-
+      USE_LOCAL_DB: 'true'
+      RUN_DB_INTEGRATION: 'true'
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'npm'
-          cache-dependency-path: 'package-lock.json'
-
-      - name: Install dependencies
-        run: npm ci
-
+          cache: npm
+      - run: npm ci
       - name: Generate Prisma client
         run: npx prisma generate
-
-      - name: Run linter
+      - name: Lint
         run: npm run lint
-
-      - name: Run typecheck
+      - name: Typecheck
         run: npm run typecheck
-
-      - name: Run automated tests
-        run: npm run test
-
-      - name: Build backend application
+      - name: Unit tests
+        run: npx jest --testPathPattern=tests/unit --runInBand
+      - name: E2E tests
+        run: npm run test:e2e -- --runInBand
+      - name: Apply migrations to CI database
+        run: npm run prisma:deploy
+      - name: PostgreSQL integration tests
+        run: npx jest --testPathPattern=tests/integration --runInBand
+      - name: Coverage (all suites)
+        run: npm run test:coverage -- --runInBand
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          if-no-files-found: error
+          name: backend-coverage
+          path: coverage/
+      - name: Build application
         run: npm run build
+  docker:
+    name: Docker Build
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f docker/Dockerfile -t pedidos-delivery-backend:${{ github.sha }} .
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Audit all and production dependencies
+        shell: bash
+        run: |
+          status=0
+          npm audit --audit-level=high || status=1
+          npm audit --omit=dev --audit-level=high || status=1
+          exit "$status"
+  deploy:
+    name: Request Render deployment
+    needs: [validate, docker, audit]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_CI_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy for validated commit
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          test -n "$RENDER_DEPLOY_HOOK"
+          separator='?'
+          if [[ "$RENDER_DEPLOY_HOOK" == *\?* ]]; then separator='&'; fi
+          curl --fail --silent --show-error --output /dev/null "${RENDER_DEPLOY_HOOK}${separator}ref=${GITHUB_SHA}"
