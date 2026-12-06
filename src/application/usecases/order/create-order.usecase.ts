@@ -5,11 +5,16 @@ import { OrderRepository } from '@core/repositories/order.repository';
 import { ProductRepository } from '@core/repositories/product.repository';
 import { PaymentService } from '@core/services/payment.service';
 import { LoggerService } from '@core/services/logger.service';
+import { EventPublisher } from '@core/services/event-publisher.service';
 import { NotFoundError } from '@core/errors/not-found.error';
 import { ConflictError } from '@core/errors/conflict.error';
 import { ValidationError } from '@core/errors/validation.error';
 import { Uuid } from '@core/value-objects/uuid.value-object';
 import { REPOSITORY_SYMBOLS, SERVICE_SYMBOLS } from '@infrastructure/config/di/symbols';
+import { OrderMapper } from '@application/mappers/order.mapper';
+import { OrderCreatedPayload } from '@application/realtime/realtime-events';
+import { orderAudience } from '@application/realtime/order-audience';
+import { publishProductAvailability } from '@application/realtime/publish-product-availability';
 
 export interface CreateOrderInput {
   userId: string;
@@ -30,7 +35,19 @@ export class CreateOrderUseCase {
     private readonly paymentService: PaymentService,
     @inject(SERVICE_SYMBOLS.LoggerService)
     private readonly logger: LoggerService,
+    @inject(SERVICE_SYMBOLS.EventPublisher)
+    private readonly events: EventPublisher,
   ) {}
+
+  private async emitOrderCreated(order: Order): Promise<void> {
+    this.events.publish<OrderCreatedPayload>('order:created', OrderMapper.toDto(order), orderAudience(order));
+    await publishProductAvailability(
+      this.productRepository,
+      this.events,
+      order.getItems().map((item) => item.getProductId().getValue()),
+      this.logger,
+    );
+  }
 
   public async execute(input: CreateOrderInput): Promise<Order> {
     if (input.items.length === 0) {
@@ -90,6 +107,8 @@ export class CreateOrderUseCase {
         total: persisted.getTotal(),
       });
 
+      await this.emitOrderCreated(persisted);
+
       return persisted;
     }
 
@@ -146,6 +165,8 @@ export class CreateOrderUseCase {
       previousStatus,
       newStatus: updatedOrder.getStatus(),
     });
+
+    await this.emitOrderCreated(updatedOrder);
 
     return updatedOrder;
   }

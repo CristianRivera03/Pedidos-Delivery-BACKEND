@@ -32,3 +32,13 @@ export function getElSalvadorNowIsoString(): string {
   return toElSalvadorIsoString(new Date());
 }
 
+const EL_SALVADOR_UTC_OFFSET_MS = 6 * 60 * 60 * 1000;
+
+export function getElSalvadorDayRange(now: Date = new Date()): { from: Date; to: Date } {
+  const localMs = now.getTime() - EL_SALVADOR_UTC_OFFSET_MS;
+  const localMidnightMs = Math.floor(localMs / 86_400_000) * 86_400_000;
+  const from = new Date(localMidnightMs + EL_SALVADOR_UTC_OFFSET_MS);
+  const to = new Date(from.getTime() + 86_400_000);
+  return { from, to };
+}
+

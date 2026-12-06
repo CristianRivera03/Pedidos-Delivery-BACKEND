@@ -229,6 +229,24 @@ describe('Realtime E2E Test Suite (D1: Socket.IO, auth, salas, CORS)', () => {
     });
   });
 
+  describe('Correlación de punta a punta (HTTP → evento)', () => {
+    it('el evento recibido trae el mismo correlationId de la petición HTTP que lo causó', async () => {
+      const orderId = await createOrderFor(customerToken);
+      const adminSocket = await connect(adminToken);
+
+      const eventPromise = waitForEvent(adminSocket, 'order:status-changed');
+
+      await request(app)
+        .patch(`/api/v1/orders/${orderId}/status`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .set('x-correlation-id', 'e2e-corr-0001')
+        .send({ status: 'EN_PREPARACION' });
+
+      const received = (await eventPromise) as { meta: { correlationId: string } };
+      expect(received.meta.correlationId).toBe('e2e-corr-0001');
+    });
+  });
+
   describe('CORS', () => {
     it('no expone access-control-allow-origin para un origin no permitido', async () => {
       const res = await request(app).get('/health').set('Origin', 'https://evil.example');

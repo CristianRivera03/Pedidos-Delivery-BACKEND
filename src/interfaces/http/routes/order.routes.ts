@@ -120,6 +120,29 @@ export function buildOrderRoutes(): Router {
 
   /**
    * @openapi
+   * /orders/metrics:
+   *   get:
+   *     summary: Métricas del día para el Dashboard (ADMIN)
+   *     tags: [Orders]
+   *     security:
+   *       - bearerAuth: []
+   *     responses:
+   *       200:
+   *         description: Métricas del día (hora de El Salvador)
+   *       401:
+   *         $ref: '#/components/responses/Unauthorized'
+   *       403:
+   *         $ref: '#/components/responses/Forbidden'
+   */
+  router.get(
+    '/metrics',
+    authGuard,
+    authorize('ADMIN'),
+    (req, res, next) => controller.metrics(req, res).catch(next),
+  );
+
+  /**
+   * @openapi
    * /orders/{id}:
    *   get:
    *     summary: Obtener un pedido por ID
