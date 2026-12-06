@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import http from 'node:http';
 
 import { createApp } from '@main/app';
 import { env } from '@infrastructure/config/env';
@@ -6,6 +7,8 @@ import { container } from '@infrastructure/config/di/container';
 import { PrismaClient } from '@infrastructure/database/prisma/prisma.client';
 import { SERVICE_SYMBOLS } from '@infrastructure/config/di/symbols';
 import { LoggerService } from '@core/services/logger.service';
+import { createSocketServer } from '@infrastructure/realtime/socket.server';
+import { SocketIoEventPublisher } from '@infrastructure/realtime/socket-io.event-publisher';
 
 async function bootstrap(): Promise<void> {
   const app = createApp();
@@ -20,7 +23,13 @@ async function bootstrap(): Promise<void> {
     process.exit(1);
   }
 
-  const server = app.listen(env.PORT, () => {
+  const httpServer = http.createServer(app);
+  const io = createSocketServer(httpServer);
+  container
+    .resolve<SocketIoEventPublisher>(SERVICE_SYMBOLS.EventPublisher)
+    .attach(io);
+
+  const server = httpServer.listen(env.PORT, () => {
     logger.info(`Server running on port ${env.PORT}`, {
       env: env.NODE_ENV,
       app: env.APP_NAME,
@@ -29,6 +38,7 @@ async function bootstrap(): Promise<void> {
 
   const shutdown = async (signal: string): Promise<void> => {
     logger.info(`Received ${signal}, shutting down gracefully`);
+    io.close();
     server.close(async () => {
       await prisma.$disconnect();
       logger.info('HTTP server closed');

@@ -100,6 +100,18 @@ export class ProductPrismaRepository implements ProductRepository {
     return ProductPrismaMapper.toDomain(updated);
   }
 
+  public async setAvailability(id: string, isAvailable: boolean): Promise<Product | null> {
+    try {
+      const updated = await this.prisma.product.update({
+        where: { id, deletedAt: null },
+        data: { isAvailable },
+      });
+      return ProductPrismaMapper.toDomain(updated);
+    } catch {
+      return null;
+    }
+  }
+
   public async delete(id: string): Promise<void> {
     await this.prisma.product.update({
       where: { id },

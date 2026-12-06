@@ -20,12 +20,16 @@ import { CreateProductUseCase } from '@application/usecases/product/create-produ
 import { GetProductUseCase } from '@application/usecases/product/get-product.usecase';
 import { ListProductsUseCase } from '@application/usecases/product/list-products.usecase';
 import { UpdateProductUseCase } from '@application/usecases/product/update-product.usecase';
+import { UpdateProductAvailabilityUseCase } from '@application/usecases/product/update-product-availability.usecase';
 import { DeleteProductUseCase } from '@application/usecases/product/delete-product.usecase';
 
 import { CreateOrderUseCase } from '@application/usecases/order/create-order.usecase';
 import { ListOrdersUseCase } from '@application/usecases/order/list-orders.usecase';
 import { GetOrderUseCase } from '@application/usecases/order/get-order.usecase';
 import { UpdateOrderStatusUseCase } from '@application/usecases/order/update-order-status.usecase';
+import { AcceptOrderDeliveryUseCase } from '@application/usecases/order/accept-order-delivery.usecase';
+import { AssignOrderDeliveryUseCase } from '@application/usecases/order/assign-order-delivery.usecase';
+import { GetOrderMetricsUseCase } from '@application/usecases/order/get-order-metrics.usecase';
 
 import { PrismaClient } from '@infrastructure/database/prisma/prisma.client';
 import { UserPrismaRepository } from '@infrastructure/repositories/user.prisma.repository';
@@ -33,11 +37,13 @@ import { RefreshTokenPrismaRepository } from '@infrastructure/repositories/refre
 import { CategoryPrismaRepository } from '@infrastructure/repositories/category.prisma.repository';
 import { ProductPrismaRepository } from '@infrastructure/repositories/product.prisma.repository';
 import { OrderPrismaRepository } from '@infrastructure/repositories/order.prisma.repository';
+import { OrderMetricsPrismaRepository } from '@infrastructure/repositories/order-metrics.prisma.repository';
 import { BcryptHashService } from '@infrastructure/services/bcrypt.hash.service';
 import { JwtTokenService } from '@infrastructure/services/jwt.token.service';
 import { CryptoRefreshTokenService } from '@infrastructure/services/crypto.refresh-token.service';
 import { PinoLoggerService } from '@infrastructure/services/pino.logger.service';
 import { FakePaymentService } from '@infrastructure/services/fake-payment.service';
+import { SocketIoEventPublisher } from '@infrastructure/realtime/socket-io.event-publisher';
 
 import { REPOSITORY_SYMBOLS, SERVICE_SYMBOLS, USE_CASE_SYMBOLS } from './symbols';
 
@@ -61,6 +67,9 @@ export function registerDependencies(): void {
   if (!container.isRegistered(SERVICE_SYMBOLS.PaymentService)) {
     container.registerSingleton(SERVICE_SYMBOLS.PaymentService, FakePaymentService);
   }
+  if (!container.isRegistered(SERVICE_SYMBOLS.EventPublisher)) {
+    container.registerSingleton(SERVICE_SYMBOLS.EventPublisher, SocketIoEventPublisher);
+  }
 
   if (!container.isRegistered(REPOSITORY_SYMBOLS.UserRepository)) {
     container.registerSingleton(REPOSITORY_SYMBOLS.UserRepository, UserPrismaRepository);
@@ -77,6 +86,9 @@ export function registerDependencies(): void {
   }
   if (!container.isRegistered(REPOSITORY_SYMBOLS.OrderRepository)) {
     container.registerSingleton(REPOSITORY_SYMBOLS.OrderRepository, OrderPrismaRepository);
+  }
+  if (!container.isRegistered(REPOSITORY_SYMBOLS.OrderMetricsRepository)) {
+    container.registerSingleton(REPOSITORY_SYMBOLS.OrderMetricsRepository, OrderMetricsPrismaRepository);
   }
 
   if (!container.isRegistered(USE_CASE_SYMBOLS.CreateUserUseCase)) {
@@ -135,6 +147,9 @@ export function registerDependencies(): void {
   if (!container.isRegistered(USE_CASE_SYMBOLS.UpdateProductUseCase)) {
     container.registerSingleton(USE_CASE_SYMBOLS.UpdateProductUseCase, UpdateProductUseCase);
   }
+  if (!container.isRegistered(USE_CASE_SYMBOLS.UpdateProductAvailabilityUseCase)) {
+    container.registerSingleton(USE_CASE_SYMBOLS.UpdateProductAvailabilityUseCase, UpdateProductAvailabilityUseCase);
+  }
   if (!container.isRegistered(USE_CASE_SYMBOLS.DeleteProductUseCase)) {
     container.registerSingleton(USE_CASE_SYMBOLS.DeleteProductUseCase, DeleteProductUseCase);
   }
@@ -150,6 +165,15 @@ export function registerDependencies(): void {
   }
   if (!container.isRegistered(USE_CASE_SYMBOLS.UpdateOrderStatusUseCase)) {
     container.registerSingleton(USE_CASE_SYMBOLS.UpdateOrderStatusUseCase, UpdateOrderStatusUseCase);
+  }
+  if (!container.isRegistered(USE_CASE_SYMBOLS.AcceptOrderDeliveryUseCase)) {
+    container.registerSingleton(USE_CASE_SYMBOLS.AcceptOrderDeliveryUseCase, AcceptOrderDeliveryUseCase);
+  }
+  if (!container.isRegistered(USE_CASE_SYMBOLS.AssignOrderDeliveryUseCase)) {
+    container.registerSingleton(USE_CASE_SYMBOLS.AssignOrderDeliveryUseCase, AssignOrderDeliveryUseCase);
+  }
+  if (!container.isRegistered(USE_CASE_SYMBOLS.GetOrderMetricsUseCase)) {
+    container.registerSingleton(USE_CASE_SYMBOLS.GetOrderMetricsUseCase, GetOrderMetricsUseCase);
   }
 }
 

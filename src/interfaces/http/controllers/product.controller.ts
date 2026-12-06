@@ -4,9 +4,15 @@ import { CreateProductUseCase } from '@application/usecases/product/create-produ
 import { GetProductUseCase } from '@application/usecases/product/get-product.usecase';
 import { ListProductsUseCase } from '@application/usecases/product/list-products.usecase';
 import { UpdateProductUseCase } from '@application/usecases/product/update-product.usecase';
+import { UpdateProductAvailabilityUseCase } from '@application/usecases/product/update-product-availability.usecase';
 import { DeleteProductUseCase } from '@application/usecases/product/delete-product.usecase';
 import { ProductMapper } from '@application/mappers/product.mapper';
-import { CreateProductInput, ListProductsQuery, UpdateProductInput } from '@interfaces/http/validators/product.validator';
+import {
+  CreateProductInput,
+  ListProductsQuery,
+  UpdateProductAvailabilityInput,
+  UpdateProductInput,
+} from '@interfaces/http/validators/product.validator';
 import { USE_CASE_SYMBOLS } from '@infrastructure/config/di/symbols';
 import { sendSuccess } from '@interfaces/http/responses/response.util';
 
@@ -23,6 +29,8 @@ export class ProductController {
     private readonly updateUseCase: UpdateProductUseCase,
     @inject(USE_CASE_SYMBOLS.DeleteProductUseCase)
     private readonly deleteUseCase: DeleteProductUseCase,
+    @inject(USE_CASE_SYMBOLS.UpdateProductAvailabilityUseCase)
+    private readonly updateAvailabilityUseCase: UpdateProductAvailabilityUseCase,
   ) {}
 
   public async list(req: Request, res: Response): Promise<void> {
@@ -82,6 +90,13 @@ export class ProductController {
     const { id } = req.params as { id: string };
     const dto = req.body as UpdateProductInput;
     const product = await this.updateUseCase.execute(id, dto);
+    sendSuccess(req, res, ProductMapper.toDto(product), 200);
+  }
+
+  public async updateAvailability(req: Request, res: Response): Promise<void> {
+    const { id } = req.params as { id: string };
+    const { isAvailable } = req.body as UpdateProductAvailabilityInput;
+    const product = await this.updateAvailabilityUseCase.execute(id, isAvailable);
     sendSuccess(req, res, ProductMapper.toDto(product), 200);
   }
 

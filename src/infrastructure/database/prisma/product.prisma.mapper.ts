@@ -13,6 +13,7 @@ export class ProductPrismaMapper {
       stock: raw.stock,
       imageUrl: raw.imageUrl,
       isActive: raw.isActive,
+      isAvailable: raw.isAvailable,
       deletedAt: raw.deletedAt,
       createdAt: raw.createdAt,
       updatedAt: raw.updatedAt,
@@ -28,6 +29,7 @@ export class ProductPrismaMapper {
       stock: product.getStock(),
       imageUrl: product.getImageUrl(),
       isActive: product.isActive(),
+      isAvailable: product.isAvailable(),
       deletedAt: product.getDeletedAt(),
       category: {
         connect: { id: product.getCategoryId().getValue() },
@@ -35,6 +37,8 @@ export class ProductPrismaMapper {
     };
   }
 
+  // No incluye isAvailable a propósito: un update general del Admin nunca debe pisar
+  // un cambio de disponibilidad hecho por Cocina al mismo tiempo. Solo setAvailability lo escribe.
   public static toUpdateData(product: Product): Prisma.ProductUpdateInput {
     return {
       name: product.getName(),

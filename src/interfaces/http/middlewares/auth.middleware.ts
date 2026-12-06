@@ -8,6 +8,7 @@ import { TokenService } from '@core/services/token.service';
 import { AuthTokenPayload } from '@application/dto/auth-token.dto';
 
 import { SERVICE_SYMBOLS } from '@infrastructure/config/di/symbols';
+import { setContextUser } from '@infrastructure/observability/request-context';
 
 export interface AuthUser {
   id: string;
@@ -26,6 +27,7 @@ declare global {
 
 export function authGuard(req: Request, _res: Response, next: NextFunction): void {
   const header = req.headers.authorization;
+
   if (!header || !header.startsWith('Bearer ')) {
     next(new UnauthorizedError('Missing or invalid Authorization header'));
     return;
@@ -36,7 +38,18 @@ export function authGuard(req: Request, _res: Response, next: NextFunction): voi
 
   try {
     const payload = tokenService.verify<AuthTokenPayload>(token);
-    req.user = { id: payload.sub, email: payload.email, role: payload.role };
+
+    req.user = {
+      id: payload.sub,
+      email: payload.email,
+      role: payload.role,
+    };
+
+    setContextUser({
+      id: req.user.id,
+      role: req.user.role,
+    });
+
     next();
   } catch {
     next(new UnauthorizedError('Invalid or expired token'));

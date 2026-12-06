@@ -91,5 +91,32 @@ describe('Product Entity (Domain Validation)', () => {
     expect(product.getDeletedAt()).toBeNull();
     expect(product.isActive()).toBe(true);
   });
+
+  it('debería crear un producto disponible (isAvailable: true) por defecto', () => {
+    const product = Product.create({
+      categoryId,
+      name: 'Papas Fritas',
+      price: 3.5,
+      stock: 10,
+    });
+
+    expect(product.isAvailable()).toBe(true);
+  });
+
+  it('setAvailability cambia la disponibilidad sin tocar el stock', () => {
+    const product = Product.create({
+      categoryId,
+      name: 'Papas Fritas',
+      price: 3.5,
+      stock: 10,
+    });
+
+    product.setAvailability(false);
+    expect(product.isAvailable()).toBe(false);
+    expect(product.getStock()).toBe(10);
+
+    product.setAvailability(true);
+    expect(product.isAvailable()).toBe(true);
+  });
 });
 

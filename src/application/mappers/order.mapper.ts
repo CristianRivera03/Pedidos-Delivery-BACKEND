@@ -1,6 +1,6 @@
 import { toElSalvadorIsoString } from '@application/utils/el-salvador-date.util';
-import { OrderDto, OrderItemDto } from '@application/dto/order.dto';
-import { Order } from '@core/entities/order.entity';
+import { OrderDto, OrderItemDto, OrderPartyDto } from '@application/dto/order.dto';
+import { Order, OrderParty } from '@core/entities/order.entity';
 import { OrderItem } from '@core/entities/order-item.entity';
 
 export class OrderMapper {
@@ -15,18 +15,30 @@ export class OrderMapper {
     };
   }
 
+  public static toPartyDto(party: OrderParty | null): OrderPartyDto | null {
+    return party ? { id: party.id, name: party.name, phone: party.phone } : null;
+  }
+
   public static toDto(order: Order): OrderDto {
     return {
       id: order.getId().getValue(),
       userId: order.getUserId().getValue(),
+      customer: this.toPartyDto(order.getCustomer()),
+      deliveryUserId: order.getDeliveryUserId()?.getValue() ?? null,
+      deliveryUser: this.toPartyDto(order.getDeliveryUser()),
       status: order.getStatus(),
       paymentMethod: order.getPaymentMethod(),
       deliveryAddress: order.getDeliveryAddress(),
+      deliveryReferences: order.getDeliveryReferences(),
       items: order.getItems().map((item) => this.toItemDto(item)),
       subtotal: order.getSubtotal(),
       taxAmount: order.getTaxAmount(),
       total: order.getTotal(),
       cashCollectedAt: order.getCashCollectedAt() ? toElSalvadorIsoString(order.getCashCollectedAt()!) : null,
+      deliveredAt: order.getDeliveredAt() ? toElSalvadorIsoString(order.getDeliveredAt()!) : null,
+      deliveryAcceptedAt: order.getDeliveryAcceptedAt()
+        ? toElSalvadorIsoString(order.getDeliveryAcceptedAt()!)
+        : null,
       createdAt: toElSalvadorIsoString(order.getCreatedAt()),
       updatedAt: toElSalvadorIsoString(order.getUpdatedAt()),
     };
