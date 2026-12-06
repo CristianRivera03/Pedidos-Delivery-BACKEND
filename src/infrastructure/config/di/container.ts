@@ -26,6 +26,8 @@ import { CreateOrderUseCase } from '@application/usecases/order/create-order.use
 import { ListOrdersUseCase } from '@application/usecases/order/list-orders.usecase';
 import { GetOrderUseCase } from '@application/usecases/order/get-order.usecase';
 import { UpdateOrderStatusUseCase } from '@application/usecases/order/update-order-status.usecase';
+import { AcceptOrderDeliveryUseCase } from '@application/usecases/order/accept-order-delivery.usecase';
+import { AssignOrderDeliveryUseCase } from '@application/usecases/order/assign-order-delivery.usecase';
 
 import { PrismaClient } from '@infrastructure/database/prisma/prisma.client';
 import { UserPrismaRepository } from '@infrastructure/repositories/user.prisma.repository';
@@ -150,6 +152,12 @@ export function registerDependencies(): void {
   }
   if (!container.isRegistered(USE_CASE_SYMBOLS.UpdateOrderStatusUseCase)) {
     container.registerSingleton(USE_CASE_SYMBOLS.UpdateOrderStatusUseCase, UpdateOrderStatusUseCase);
+  }
+  if (!container.isRegistered(USE_CASE_SYMBOLS.AcceptOrderDeliveryUseCase)) {
+    container.registerSingleton(USE_CASE_SYMBOLS.AcceptOrderDeliveryUseCase, AcceptOrderDeliveryUseCase);
+  }
+  if (!container.isRegistered(USE_CASE_SYMBOLS.AssignOrderDeliveryUseCase)) {
+    container.registerSingleton(USE_CASE_SYMBOLS.AssignOrderDeliveryUseCase, AssignOrderDeliveryUseCase);
   }
 }
 

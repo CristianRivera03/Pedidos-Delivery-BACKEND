@@ -15,6 +15,7 @@ export interface CreateOrderInput {
   userId: string;
   paymentMethod: PaymentMethod;
   deliveryAddress: string;
+  deliveryReferences: string;
   items: { productId: string; quantity: number }[];
 }
 
@@ -64,6 +65,7 @@ export class CreateOrderUseCase {
       userId: new Uuid(input.userId),
       paymentMethod: input.paymentMethod,
       deliveryAddress: input.deliveryAddress,
+      deliveryReferences: input.deliveryReferences,
       items: lines,
     });
 
@@ -121,7 +123,7 @@ export class CreateOrderUseCase {
 
     persisted.transitionTo('CONFIRMADO');
 
-    const updatedOrder = await this.orderRepository.update(persisted);
+    const updatedOrder = await this.orderRepository.updateStatus(persisted, previousStatus);
 
     // Observabilidad: cambio de estado durante el checkout.
     this.logger.info('order.status_changed', {

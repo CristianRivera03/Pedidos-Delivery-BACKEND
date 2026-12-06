@@ -4,6 +4,8 @@ import { authGuard } from '@interfaces/http/middlewares/auth.middleware';
 import { authorize } from '@interfaces/http/middlewares/role.middleware';
 import { validate, validateAll } from '@interfaces/http/middlewares/validate.middleware';
 import {
+  acceptOrderDeliverySchema,
+  assignOrderDeliverySchema,
   checkoutOrderSchema,
   listOrdersQuerySchema,
   orderIdParamSchema,
@@ -219,6 +221,46 @@ export function buildOrderRoutes(): Router {
     authorize('ADMIN', 'CUSTOMER', 'DELIVERY', 'RESTAURANT'),
     validateAll(updateOrderStatusSchema),
     (req, res, next) => controller.updateStatus(req, res).catch(next),
+  );
+
+  /**
+   * @openapi
+   * /orders/{id}/accept:
+   *   patch:
+   *     summary: El repartidor acepta un pedido de la bolsa
+   *     tags: [Orders]
+   *     security:
+   *       - bearerAuth: []
+   *     responses:
+   *       200:
+   *         description: Pedido aceptado
+   */
+  router.patch(
+    '/:id/accept',
+    authGuard,
+    authorize('DELIVERY'),
+    validateAll(acceptOrderDeliverySchema),
+    (req, res, next) => controller.accept(req, res).catch(next),
+  );
+
+  /**
+   * @openapi
+   * /orders/{id}/assign:
+   *   patch:
+   *     summary: ADMIN reasigna el repartidor de un pedido (respaldo)
+   *     tags: [Orders]
+   *     security:
+   *       - bearerAuth: []
+   *     responses:
+   *       200:
+   *         description: Repartidor reasignado
+   */
+  router.patch(
+    '/:id/assign',
+    authGuard,
+    authorize('ADMIN'),
+    validateAll(assignOrderDeliverySchema),
+    (req, res, next) => controller.assign(req, res).catch(next),
   );
 
   return router;

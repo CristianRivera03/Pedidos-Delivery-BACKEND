@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isPlaceholderText, placeholderMessage } from '@application/utils/placeholder-text.util';
 
 export const orderIdParamSchema = z.object({
   params: z.object({
@@ -14,7 +15,13 @@ export const checkoutOrderSchema = z.object({
     deliveryAddress: z
       .string()
       .min(5, 'La dirección de entrega debe tener al menos 5 caracteres')
-      .max(255, 'Máximo 255 caracteres'),
+      .max(255, 'Máximo 255 caracteres')
+      .refine((v) => !isPlaceholderText(v), { message: placeholderMessage('dirección') }),
+    deliveryReferences: z
+      .string()
+      .min(5, 'Las referencias de entrega deben tener al menos 5 caracteres')
+      .max(255, 'Máximo 255 caracteres')
+      .refine((v) => !isPlaceholderText(v), { message: placeholderMessage('referencias') }),
     items: z
       .array(
         z.object({
@@ -55,6 +62,22 @@ export const updateOrderStatusSchema = z.object({
   }),
 });
 
+export const acceptOrderDeliverySchema = z.object({
+  params: z.object({
+    id: z.string().uuid('ID de pedido inválido (debe ser UUID)'),
+  }),
+});
+
+export const assignOrderDeliverySchema = z.object({
+  params: z.object({
+    id: z.string().uuid('ID de pedido inválido (debe ser UUID)'),
+  }),
+  body: z.object({
+    deliveryUserId: z.string().uuid('ID de repartidor inválido'),
+  }),
+});
+
 export type CheckoutOrderInput = z.infer<typeof checkoutOrderSchema>['body'];
 export type ListOrdersQuery = z.infer<typeof listOrdersQuerySchema>['query'];
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>['body'];
+export type AssignOrderDeliveryInput = z.infer<typeof assignOrderDeliverySchema>['body'];
