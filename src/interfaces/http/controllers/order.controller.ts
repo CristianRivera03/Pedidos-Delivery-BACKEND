@@ -6,7 +6,9 @@ import { GetOrderUseCase } from '@application/usecases/order/get-order.usecase';
 import { UpdateOrderStatusUseCase } from '@application/usecases/order/update-order-status.usecase';
 import { AcceptOrderDeliveryUseCase } from '@application/usecases/order/accept-order-delivery.usecase';
 import { AssignOrderDeliveryUseCase } from '@application/usecases/order/assign-order-delivery.usecase';
+import { GetOrderMetricsUseCase } from '@application/usecases/order/get-order-metrics.usecase';
 import { OrderMapper } from '@application/mappers/order.mapper';
+import { OrderMetricsMapper } from '@application/mappers/order-metrics.mapper';
 import {
   AssignOrderDeliveryInput,
   CheckoutOrderInput,
@@ -31,7 +33,14 @@ export class OrderController {
     private readonly acceptDeliveryUseCase: AcceptOrderDeliveryUseCase,
     @inject(USE_CASE_SYMBOLS.AssignOrderDeliveryUseCase)
     private readonly assignDeliveryUseCase: AssignOrderDeliveryUseCase,
+    @inject(USE_CASE_SYMBOLS.GetOrderMetricsUseCase)
+    private readonly getMetricsUseCase: GetOrderMetricsUseCase,
   ) {}
+
+  public async metrics(req: Request, res: Response): Promise<void> {
+    const metrics = await this.getMetricsUseCase.execute();
+    sendSuccess(req, res, OrderMetricsMapper.toDto(metrics), 200);
+  }
 
   public async checkout(req: Request, res: Response): Promise<void> {
     const dto = req.body as CheckoutOrderInput;

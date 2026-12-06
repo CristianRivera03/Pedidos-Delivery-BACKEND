@@ -2,7 +2,9 @@
 import { inject, injectable } from 'tsyringe';
 import { CUSTOMER_CANCELLABLE_STATUSES, Order, OrderStatus } from '@core/entities/order.entity';
 import { OrderRepository } from '@core/repositories/order.repository';
+import { ProductRepository } from '@core/repositories/product.repository';
 import { LoggerService } from '@core/services/logger.service';
+import { EventPublisher } from '@core/services/event-publisher.service';
 import { NotFoundError } from '@core/errors/not-found.error';
 import { ForbiddenError } from '@core/errors/forbidden.error';
 import { ValidationError } from '@core/errors/validation.error';
@@ -11,14 +13,22 @@ import {
   SERVICE_SYMBOLS,
 } from '@infrastructure/config/di/symbols';
 import { OrderRequester } from '@application/usecases/order/list-orders.usecase';
+import { OrderMapper } from '@application/mappers/order.mapper';
+import { OrderStatusChangedPayload } from '@application/realtime/realtime-events';
+import { orderAudience } from '@application/realtime/order-audience';
+import { publishProductAvailability } from '@application/realtime/publish-product-availability';
 
 @injectable()
 export class UpdateOrderStatusUseCase {
   constructor(
     @inject(REPOSITORY_SYMBOLS.OrderRepository)
     private readonly orderRepository: OrderRepository,
+    @inject(REPOSITORY_SYMBOLS.ProductRepository)
+    private readonly productRepository: ProductRepository,
     @inject(SERVICE_SYMBOLS.LoggerService)
     private readonly logger: LoggerService,
+    @inject(SERVICE_SYMBOLS.EventPublisher)
+    private readonly events: EventPublisher,
   ) {}
 
   public async execute(
@@ -60,6 +70,21 @@ export class UpdateOrderStatusUseCase {
         requesterId: requester.id,
         requesterRole: requester.role,
       });
+    }
+
+    this.events.publish<OrderStatusChangedPayload>(
+      'order:status-changed',
+      { order: OrderMapper.toDto(updatedOrder), previousStatus },
+      orderAudience(updatedOrder),
+    );
+
+    if (targetStatus === 'CANCELADO') {
+      await publishProductAvailability(
+        this.productRepository,
+        this.events,
+        updatedOrder.getItems().map((item) => item.getProductId().getValue()),
+        this.logger,
+      );
     }
 
     return updatedOrder;

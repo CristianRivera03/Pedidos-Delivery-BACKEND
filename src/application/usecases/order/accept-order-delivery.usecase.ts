@@ -3,9 +3,13 @@ import { Order } from '@core/entities/order.entity';
 import { Role } from '@core/entities/user.entity';
 import { OrderRepository } from '@core/repositories/order.repository';
 import { UserRepository } from '@core/repositories/user.repository';
+import { EventPublisher } from '@core/services/event-publisher.service';
 import { ForbiddenError } from '@core/errors/forbidden.error';
 import { NotFoundError } from '@core/errors/not-found.error';
-import { REPOSITORY_SYMBOLS } from '@infrastructure/config/di/symbols';
+import { REPOSITORY_SYMBOLS, SERVICE_SYMBOLS } from '@infrastructure/config/di/symbols';
+import { OrderMapper } from '@application/mappers/order.mapper';
+import { OrderAssignedPayload } from '@application/realtime/realtime-events';
+import { orderAudience } from '@application/realtime/order-audience';
 
 @injectable()
 export class AcceptOrderDeliveryUseCase {
@@ -14,6 +18,8 @@ export class AcceptOrderDeliveryUseCase {
     private readonly orderRepository: OrderRepository,
     @inject(REPOSITORY_SYMBOLS.UserRepository)
     private readonly userRepository: UserRepository,
+    @inject(SERVICE_SYMBOLS.EventPublisher)
+    private readonly events: EventPublisher,
   ) {}
 
   public async execute(orderId: string, requester: { id: string; role: Role }): Promise<Order> {
@@ -35,6 +41,14 @@ export class AcceptOrderDeliveryUseCase {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const fromStatus = before.getStatus();
 
-    return this.orderRepository.acceptDelivery(orderId, requester.id);
+    const updated = await this.orderRepository.acceptDelivery(orderId, requester.id);
+
+    this.events.publish<OrderAssignedPayload>(
+      'order:assigned',
+      { order: OrderMapper.toDto(updated), previousDeliveryUserId: null, acceptedBy: 'DELIVERY' },
+      orderAudience(updated, [], { includeDeliveryRole: true }),
+    );
+
+    return updated;
   }
 }

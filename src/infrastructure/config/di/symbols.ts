@@ -4,6 +4,7 @@ export const REPOSITORY_SYMBOLS = {
   CategoryRepository: Symbol.for('CategoryRepository'),
   ProductRepository: Symbol.for('ProductRepository'),
   OrderRepository: Symbol.for('OrderRepository'),
+  OrderMetricsRepository: Symbol.for('OrderMetricsRepository'),
 } as const;
 
 export const SERVICE_SYMBOLS = {
@@ -13,6 +14,7 @@ export const SERVICE_SYMBOLS = {
   LoggerService: Symbol.for('LoggerService'),
   PrismaClient: Symbol.for('PrismaClient'),
   PaymentService: Symbol.for('PaymentService'),
+  EventPublisher: Symbol.for('EventPublisher'),
 } as const;
 
 export const USE_CASE_SYMBOLS = {
@@ -42,4 +44,5 @@ export const USE_CASE_SYMBOLS = {
   UpdateOrderStatusUseCase: Symbol.for('UpdateOrderStatusUseCase'),
   AcceptOrderDeliveryUseCase: Symbol.for('AcceptOrderDeliveryUseCase'),
   AssignOrderDeliveryUseCase: Symbol.for('AssignOrderDeliveryUseCase'),
+  GetOrderMetricsUseCase: Symbol.for('GetOrderMetricsUseCase'),
 } as const;
