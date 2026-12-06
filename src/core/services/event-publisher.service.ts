@@ -11,6 +11,8 @@ export interface EventAudience {
   userIds?: string[];
   orderId?: string;
   broadcast?: boolean;
+  /** Usuarios que NO reciben esta emisión porque ya reciben otra versión del mismo evento. */
+  exceptUserIds?: string[];
 }
 
 export interface EventPublisher {

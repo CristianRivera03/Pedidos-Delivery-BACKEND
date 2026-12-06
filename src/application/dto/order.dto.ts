@@ -3,7 +3,8 @@ import { OrderStatus, PaymentMethod } from '@core/entities/order.entity';
 export interface OrderPartyDto {
   id: string;
   name: string;
-  phone: string;
+  /** null cuando quien consulta no debe verlo: repartidor viendo un pedido de la bolsa (contrato §3.2). */
+  phone: string | null;
 }
 
 export interface OrderItemDto {

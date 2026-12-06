@@ -17,9 +17,8 @@ import {
   SERVICE_SYMBOLS,
 } from '@infrastructure/config/di/symbols';
 import { OrderRequester } from '@application/usecases/order/list-orders.usecase';
-import { OrderMapper } from '@application/mappers/order.mapper';
 import { OrderStatusChangedPayload } from '@application/realtime/realtime-events';
-import { orderAudience } from '@application/realtime/order-audience';
+import { publishOrderEvent } from '@application/realtime/publish-order-event';
 import { publishProductAvailability } from '@application/realtime/publish-product-availability';
 
 @injectable()
@@ -85,13 +84,11 @@ export class UpdateOrderStatusUseCase {
       });
     }
 
-    this.events.publish<OrderStatusChangedPayload>(
+    publishOrderEvent<OrderStatusChangedPayload>(
+      this.events,
       'order:status-changed',
-      {
-        order: OrderMapper.toDto(updatedOrder),
-        previousStatus,
-      },
-      orderAudience(updatedOrder),
+      updatedOrder,
+      (dto) => ({ order: dto, previousStatus }),
     );
 
     if (targetStatus === 'CANCELADO') {

@@ -82,7 +82,7 @@ export class OrderController {
 
     const totalPages = Math.ceil(result.total / limit);
 
-    sendSuccess(req, res, OrderMapper.toDtoList(result.items), 200, {
+    sendSuccess(req, res, OrderMapper.toDtoListFor(result.items, req.user!), 200, {
       page,
       limit,
       totalItems: result.total,
@@ -95,7 +95,7 @@ export class OrderController {
   public async getById(req: Request, res: Response): Promise<void> {
     const { id } = req.params as { id: string };
     const order = await this.getUseCase.execute(id, { id: req.user!.id, role: req.user!.role });
-    sendSuccess(req, res, OrderMapper.toDto(order), 200);
+    sendSuccess(req, res, OrderMapper.toDtoFor(order, req.user!), 200);
   }
 
   public async updateStatus(req: Request, res: Response): Promise<void> {
@@ -105,7 +105,7 @@ export class OrderController {
       id: req.user!.id,
       role: req.user!.role,
     });
-    sendSuccess(req, res, OrderMapper.toDto(order), 200);
+    sendSuccess(req, res, OrderMapper.toDtoFor(order, req.user!), 200);
   }
 }
 

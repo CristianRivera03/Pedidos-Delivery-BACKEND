@@ -10,9 +10,8 @@ import { NotFoundError } from '@core/errors/not-found.error';
 import { ConflictError } from '@core/errors/conflict.error';
 import { ValidationError } from '@core/errors/validation.error';
 import { REPOSITORY_SYMBOLS, SERVICE_SYMBOLS } from '@infrastructure/config/di/symbols';
-import { OrderMapper } from '@application/mappers/order.mapper';
 import { OrderAssignedPayload } from '@application/realtime/realtime-events';
-import { orderAudience } from '@application/realtime/order-audience';
+import { publishOrderEvent } from '@application/realtime/publish-order-event';
 
 @injectable()
 export class AcceptOrderDeliveryUseCase {
@@ -96,14 +95,12 @@ export class AcceptOrderDeliveryUseCase {
       fromStatus,
     });
 
-    this.events.publish<OrderAssignedPayload>(
+    publishOrderEvent<OrderAssignedPayload>(
+      this.events,
       'order:assigned',
-      {
-        order: OrderMapper.toDto(updated),
-        previousDeliveryUserId: null,
-        acceptedBy: 'DELIVERY',
-      },
-      orderAudience(updated, [], { includeDeliveryRole: true }),
+      updated,
+      (dto) => ({ order: dto, previousDeliveryUserId: null, acceptedBy: 'DELIVERY' }),
+      { includeDeliveryRole: true },
     );
 
     return updated;

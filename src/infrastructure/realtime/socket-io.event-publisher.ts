@@ -14,7 +14,7 @@ import {
   generateCorrelationId,
 } from '@infrastructure/observability/request-context';
 import { getElSalvadorNowIsoString } from '@application/utils/el-salvador-date.util';
-import { roomsForAudience } from '@infrastructure/realtime/rooms';
+import { roomForUser, roomsForAudience } from '@infrastructure/realtime/rooms';
 
 @injectable()
 export class SocketIoEventPublisher implements EventPublisher {
@@ -44,11 +44,12 @@ export class SocketIoEventPublisher implements EventPublisher {
       };
 
       const rooms = roomsForAudience(audience);
+      const except = (audience.exceptUserIds ?? []).filter(Boolean).map(roomForUser);
 
       if (audience.broadcast) {
-        this.io.emit(event, envelope);
+        this.io.except(except).emit(event, envelope);
       } else if (rooms.length > 0) {
-        this.io.to(rooms).emit(event, envelope);
+        this.io.to(rooms).except(except).emit(event, envelope);
       }
 
       this.logger.debug('realtime.event_emitted', {

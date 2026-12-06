@@ -34,7 +34,9 @@ export class OrderMapper {
       subtotal: order.getSubtotal(),
       taxAmount: order.getTaxAmount(),
       total: order.getTotal(),
-      cashCollectedAt: order.getCashCollectedAt() ? toElSalvadorIsoString(order.getCashCollectedAt()!) : null,
+      cashCollectedAt: order.getCashCollectedAt()
+        ? toElSalvadorIsoString(order.getCashCollectedAt()!)
+        : null,
       deliveredAt: order.getDeliveredAt() ? toElSalvadorIsoString(order.getDeliveredAt()!) : null,
       deliveryAcceptedAt: order.getDeliveryAcceptedAt()
         ? toElSalvadorIsoString(order.getDeliveryAcceptedAt()!)
@@ -46,5 +48,24 @@ export class OrderMapper {
 
   public static toDtoList(orders: Order[]): OrderDto[] {
     return orders.map((o) => this.toDto(o));
+  }
+
+  /**
+   * Contrato §3.2: el teléfono del cliente solo lo ve el repartidor asignado. Para cualquier otro
+   * repartidor (pedido en la bolsa o tomado por otro) se devuelve sin teléfono.
+   */
+  public static redactForOtherDrivers(dto: OrderDto): OrderDto {
+    return dto.customer ? { ...dto, customer: { ...dto.customer, phone: null } } : dto;
+  }
+
+  public static toDtoFor(order: Order, viewer: { id: string; role: string }): OrderDto {
+    const dto = this.toDto(order);
+    const isOtherDriver =
+      viewer.role === 'DELIVERY' && order.getDeliveryUserId()?.getValue() !== viewer.id;
+    return isOtherDriver ? this.redactForOtherDrivers(dto) : dto;
+  }
+
+  public static toDtoListFor(orders: Order[], viewer: { id: string; role: string }): OrderDto[] {
+    return orders.map((o) => this.toDtoFor(o, viewer));
   }
 }
