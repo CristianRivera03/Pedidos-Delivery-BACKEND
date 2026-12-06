@@ -113,11 +113,16 @@ describe('Order Events E2E Test Suite (D2: emisión de eventos de dominio)', () 
   it('checkout CASH emite order:created con la bolsa de repartidores y product:availability con el stock nuevo', async () => {
     const orderId = await createOrder();
 
+    // Dos emisiones (contrato §3.2): completa para Admin, Cocina y el cliente; sin teléfono para la bolsa.
+    // El repo en memoria no carga el cliente; la regla del teléfono se prueba en order.mapper.test.ts.
     const created = publisher.published.filter((e) => e.event === 'order:created');
-    expect(created).toHaveLength(1);
-    expect(created[0].audience.roles).toEqual(expect.arrayContaining(['ADMIN', 'RESTAURANT', 'DELIVERY']));
-    expect(created[0].audience.userIds).toContain('00000000-0000-0000-0000-000000000004');
-    expect(created[0].audience.orderId).toBe(orderId);
+    expect(created).toHaveLength(2);
+    const [full, pool] = created;
+    expect(full.audience.roles).toEqual(['ADMIN', 'RESTAURANT']);
+    expect(full.audience.userIds).toContain('00000000-0000-0000-0000-000000000004');
+    expect(full.audience.orderId).toBe(orderId);
+    expect(pool.audience.roles).toEqual(['DELIVERY']);
+    expect(pool.audience.exceptUserIds).toContain('00000000-0000-0000-0000-000000000004');
 
     const availability = publisher.published.filter((e) => e.event === 'product:availability');
     expect(availability).toHaveLength(1);
@@ -134,9 +139,12 @@ describe('Order Events E2E Test Suite (D2: emisión de eventos de dominio)', () 
       .set('Authorization', `Bearer ${restaurantToken}`)
       .send({ status: 'EN_PREPARACION' });
 
+    // Pedido aún en la bolsa: versión completa y versión sin teléfono para los repartidores.
     const changed = publisher.published.filter((e) => e.event === 'order:status-changed');
-    expect(changed).toHaveLength(1);
+    expect(changed).toHaveLength(2);
     expect(changed[0].data).toMatchObject({ previousStatus: 'CONFIRMADO' });
+    expect(changed[1].audience.roles).toEqual(['DELIVERY']);
+    expect(changed[1].audience.exceptUserIds).toContain('00000000-0000-0000-0000-000000000004');
   });
 
   it('el repartidor acepta y emite order:assigned (acceptedBy DELIVERY) con DELIVERY en la audiencia', async () => {
@@ -147,9 +155,15 @@ describe('Order Events E2E Test Suite (D2: emisión de eventos de dominio)', () 
     await request(app).patch(`/api/v1/orders/${orderId}/accept`).set('Authorization', `Bearer ${driver.token}`);
 
     const assigned = publisher.published.filter((e) => e.event === 'order:assigned');
-    expect(assigned).toHaveLength(1);
-    expect(assigned[0].data).toMatchObject({ previousDeliveryUserId: null, acceptedBy: 'DELIVERY' });
-    expect(assigned[0].audience.roles).toContain('DELIVERY');
+    expect(assigned).toHaveLength(2);
+    const [full, others] = assigned;
+    expect(full.data).toMatchObject({ previousDeliveryUserId: null, acceptedBy: 'DELIVERY' });
+    // El repartidor que aceptó recibe la versión completa por su sala de usuario...
+    expect(full.audience.userIds).toContain(driver.id);
+    expect(full.audience.roles).not.toContain('DELIVERY');
+    // ...y el resto de repartidores, la versión sin teléfono (sin repetírsela a él).
+    expect(others.audience.roles).toEqual(['DELIVERY']);
+    expect(others.audience.exceptUserIds).toContain(driver.id);
   });
 
   it('un segundo repartidor que intenta aceptar un pedido ya tomado (409) no emite ningún evento', async () => {
@@ -198,9 +212,10 @@ describe('Order Events E2E Test Suite (D2: emisión de eventos de dominio)', () 
       .send({ deliveryUserId: driver2.id });
 
     const assigned = publisher.published.filter((e) => e.event === 'order:assigned');
-    expect(assigned).toHaveLength(1);
+    expect(assigned).toHaveLength(2);
     expect(assigned[0].data).toMatchObject({ previousDeliveryUserId: driver1.id, acceptedBy: 'ADMIN' });
-    expect(assigned[0].audience.userIds).toContain(driver1.id);
+    expect(assigned[0].audience.userIds).toEqual(expect.arrayContaining([driver1.id, driver2.id]));
+    expect(assigned[1].audience.exceptUserIds).toEqual(expect.arrayContaining([driver1.id, driver2.id]));
   });
 
   it('cancelar emite order:status-changed y product:availability con el stock devuelto', async () => {
@@ -212,7 +227,7 @@ describe('Order Events E2E Test Suite (D2: emisión de eventos de dominio)', () 
       .set('Authorization', `Bearer ${customerToken}`)
       .send({ status: 'CANCELADO' });
 
-    expect(publisher.published.filter((e) => e.event === 'order:status-changed')).toHaveLength(1);
+    expect(publisher.published.filter((e) => e.event === 'order:status-changed')).toHaveLength(2);
     const availability = publisher.published.filter((e) => e.event === 'product:availability');
     expect(availability).toHaveLength(1);
     expect(availability[0].data).toMatchObject({ productId, stock: 10 });

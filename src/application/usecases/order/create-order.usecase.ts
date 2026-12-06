@@ -11,9 +11,8 @@ import { ConflictError } from '@core/errors/conflict.error';
 import { ValidationError } from '@core/errors/validation.error';
 import { Uuid } from '@core/value-objects/uuid.value-object';
 import { REPOSITORY_SYMBOLS, SERVICE_SYMBOLS } from '@infrastructure/config/di/symbols';
-import { OrderMapper } from '@application/mappers/order.mapper';
 import { OrderCreatedPayload } from '@application/realtime/realtime-events';
-import { orderAudience } from '@application/realtime/order-audience';
+import { publishOrderEvent } from '@application/realtime/publish-order-event';
 import { publishProductAvailability } from '@application/realtime/publish-product-availability';
 
 export interface CreateOrderInput {
@@ -40,11 +39,7 @@ export class CreateOrderUseCase {
   ) {}
 
   private async emitOrderCreated(order: Order): Promise<void> {
-    this.events.publish<OrderCreatedPayload>(
-      'order:created',
-      OrderMapper.toDto(order),
-      orderAudience(order),
-    );
+    publishOrderEvent<OrderCreatedPayload>(this.events, 'order:created', order, (dto) => dto);
 
     await publishProductAvailability(
       this.productRepository,
