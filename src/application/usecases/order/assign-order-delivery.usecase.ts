@@ -8,9 +8,8 @@ import { NotFoundError } from '@core/errors/not-found.error';
 import { ValidationError } from '@core/errors/validation.error';
 import { Uuid } from '@core/value-objects/uuid.value-object';
 import { REPOSITORY_SYMBOLS, SERVICE_SYMBOLS } from '@infrastructure/config/di/symbols';
-import { OrderMapper } from '@application/mappers/order.mapper';
 import { OrderAssignedPayload } from '@application/realtime/realtime-events';
-import { orderAudience } from '@application/realtime/order-audience';
+import { publishOrderEvent } from '@application/realtime/publish-order-event';
 
 @injectable()
 export class AssignOrderDeliveryUseCase {
@@ -59,16 +58,12 @@ export class AssignOrderDeliveryUseCase {
       previousDeliveryUserId,
     });
 
-    this.events.publish<OrderAssignedPayload>(
+    publishOrderEvent<OrderAssignedPayload>(
+      this.events,
       'order:assigned',
-      {
-        order: OrderMapper.toDto(updated),
-        previousDeliveryUserId,
-        acceptedBy: 'ADMIN',
-      },
-      orderAudience(updated, [previousDeliveryUserId], {
-        includeDeliveryRole: true,
-      }),
+      updated,
+      (dto) => ({ order: dto, previousDeliveryUserId, acceptedBy: 'ADMIN' }),
+      { extraUserIds: [previousDeliveryUserId], includeDeliveryRole: true },
     );
 
     return updated;
