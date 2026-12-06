@@ -68,14 +68,13 @@ describe('Catalog & Products E2E Test Suite (RF-03 & RF-09)', () => {
         expect(res.body.data.createdAt).toMatch(/-06:00$/);
       });
 
-      it('RESTAURANT puede crear una categoría (201)', async () => {
+      it('RESTAURANT no puede crear una categoría (403)', async () => {
         const res = await request(app)
           .post('/api/v1/categories')
           .set('Authorization', `Bearer ${restaurantToken}`)
           .send({ name: 'Bebidas' });
 
-        expect(res.status).toBe(201);
-        expect(res.body.data.name).toBe('Bebidas');
+        expect(res.status).toBe(403);
       });
 
       it('rechaza creación sin token de autenticación (401)', async () => {
@@ -226,6 +225,22 @@ describe('Catalog & Products E2E Test Suite (RF-03 & RF-09)', () => {
         expect(res.status).toBe(401);
       });
 
+      it('RESTAURANT no puede actualizar una categoría (403)', async () => {
+        const createRes = await request(app)
+          .post('/api/v1/categories')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ name: 'Solo Admin' });
+
+        const categoryId = createRes.body.data.id;
+
+        const res = await request(app)
+          .patch(`/api/v1/categories/${categoryId}`)
+          .set('Authorization', `Bearer ${restaurantToken}`)
+          .send({ name: 'Intento Cocina' });
+
+        expect(res.status).toBe(403);
+      });
+
       it('retorna 404 al actualizar categoría inexistente', async () => {
         const res = await request(app)
           .patch('/api/v1/categories/00000000-0000-0000-0000-000000000099')
@@ -279,6 +294,21 @@ describe('Catalog & Products E2E Test Suite (RF-03 & RF-09)', () => {
         expect(res.status).toBe(404);
         expect(res.body.success).toBe(false);
       });
+
+      it('RESTAURANT no puede eliminar una categoría (403)', async () => {
+        const createRes = await request(app)
+          .post('/api/v1/categories')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ name: 'Protegida' });
+
+        const categoryId = createRes.body.data.id;
+
+        const res = await request(app)
+          .delete(`/api/v1/categories/${categoryId}`)
+          .set('Authorization', `Bearer ${restaurantToken}`);
+
+        expect(res.status).toBe(403);
+      });
     });
   });
 
@@ -331,14 +361,13 @@ describe('Catalog & Products E2E Test Suite (RF-03 & RF-09)', () => {
         expect(res.body.data.createdAt).toMatch(/-06:00$/);
       });
 
-      it('RESTAURANT puede crear un producto (201)', async () => {
+      it('RESTAURANT no puede crear un producto (403)', async () => {
         const res = await request(app)
           .post('/api/v1/products')
           .set('Authorization', `Bearer ${restaurantToken}`)
           .send({ categoryId, name: 'Taco', price: 2.5, stock: 100 });
 
-        expect(res.status).toBe(201);
-        expect(res.body.data.name).toBe('Taco');
+        expect(res.status).toBe(403);
       });
 
       it('rechaza creación sin token de autenticación (401)', async () => {
@@ -708,6 +737,22 @@ describe('Catalog & Products E2E Test Suite (RF-03 & RF-09)', () => {
         expect(res.status).toBe(404);
         expect(res.body.success).toBe(false);
       });
+
+      it('RESTAURANT no puede actualizar un producto (403)', async () => {
+        const createRes = await request(app)
+          .post('/api/v1/products')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ categoryId, name: 'Solo Admin Edita', price: 5.0, stock: 10 });
+
+        const productId = createRes.body.data.id;
+
+        const res = await request(app)
+          .patch(`/api/v1/products/${productId}`)
+          .set('Authorization', `Bearer ${restaurantToken}`)
+          .send({ price: 6.0 });
+
+        expect(res.status).toBe(403);
+      });
     });
 
     // ── DELETE ──────────────────────────────────────────────────────────────────
@@ -755,6 +800,21 @@ describe('Catalog & Products E2E Test Suite (RF-03 & RF-09)', () => {
         const res = await request(app)
           .delete(`/api/v1/products/${productId}`)
           .set('Authorization', `Bearer ${customerToken}`);
+
+        expect(res.status).toBe(403);
+      });
+
+      it('RESTAURANT no puede eliminar un producto (403)', async () => {
+        const createRes = await request(app)
+          .post('/api/v1/products')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ categoryId, name: 'Protegido Cocina', price: 3.0, stock: 5 });
+
+        const productId = createRes.body.data.id;
+
+        const res = await request(app)
+          .delete(`/api/v1/products/${productId}`)
+          .set('Authorization', `Bearer ${restaurantToken}`);
 
         expect(res.status).toBe(403);
       });

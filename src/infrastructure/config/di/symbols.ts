@@ -34,9 +34,12 @@ export const USE_CASE_SYMBOLS = {
   GetProductUseCase: Symbol.for('GetProductUseCase'),
   ListProductsUseCase: Symbol.for('ListProductsUseCase'),
   UpdateProductUseCase: Symbol.for('UpdateProductUseCase'),
+  UpdateProductAvailabilityUseCase: Symbol.for('UpdateProductAvailabilityUseCase'),
   DeleteProductUseCase: Symbol.for('DeleteProductUseCase'),
   CreateOrderUseCase: Symbol.for('CreateOrderUseCase'),
   ListOrdersUseCase: Symbol.for('ListOrdersUseCase'),
   GetOrderUseCase: Symbol.for('GetOrderUseCase'),
   UpdateOrderStatusUseCase: Symbol.for('UpdateOrderStatusUseCase'),
+  AcceptOrderDeliveryUseCase: Symbol.for('AcceptOrderDeliveryUseCase'),
+  AssignOrderDeliveryUseCase: Symbol.for('AssignOrderDeliveryUseCase'),
 } as const;

@@ -211,7 +211,7 @@ const swaggerOptions = {
         },
         OrderStatus: {
           type: 'string',
-          enum: ['CREADO', 'PAGADO', 'EN_PREPARACION', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO'],
+          enum: ['CREADO', 'CONFIRMADO', 'EN_PREPARACION', 'LISTO', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO'],
         },
         PaymentMethod: {
           type: 'string',

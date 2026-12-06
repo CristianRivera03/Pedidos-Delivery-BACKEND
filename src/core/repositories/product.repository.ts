@@ -19,6 +19,7 @@ export interface ProductRepository {
   findPaginated(filter?: ProductFilter): Promise<PaginatedResult<Product>>;
   create(product: Product): Promise<Product>;
   update(product: Product): Promise<Product>;
+  setAvailability(id: string, isAvailable: boolean): Promise<Product | null>;
   delete(id: string): Promise<void>;
 }
 

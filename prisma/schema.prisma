@@ -19,8 +19,9 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  refreshTokens RefreshToken[]
-  orders        Order[]
+  refreshTokens  RefreshToken[]
+  orders         Order[] @relation("OrderCustomer")
+  deliveryOrders Order[] @relation("OrderDelivery")
 
   @@map("users")
 }
@@ -69,6 +70,7 @@ model Product {
   stock       Int       @default(0)
   imageUrl    String?   @map("image_url") @db.VarChar(500)
   isActive    Boolean   @default(true) @map("is_active")
+  isAvailable Boolean   @default(true) @map("is_available")
   deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -82,8 +84,9 @@ model Product {
 
 enum OrderStatus {
   CREADO
-  PAGADO
+  CONFIRMADO
   EN_PREPARACION
+  LISTO
   EN_CAMINO
   ENTREGADO
   CANCELADO
@@ -95,23 +98,29 @@ enum PaymentMethod {
 }
 
 model Order {
-  id              String        @id @default(uuid()) @db.Uuid
-  userId          String        @map("user_id") @db.Uuid
-  status          OrderStatus   @default(CREADO)
-  paymentMethod   PaymentMethod @map("payment_method")
-  deliveryAddress String        @map("delivery_address") @db.VarChar(255)
-  subtotal        Decimal       @db.Decimal(10, 2)
-  taxAmount       Decimal       @map("tax_amount") @db.Decimal(10, 2)
-  total           Decimal       @db.Decimal(10, 2)
-  cashCollectedAt DateTime?     @map("cash_collected_at") @db.Timestamptz(3)
-  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                 String        @id @default(uuid()) @db.Uuid
+  userId             String        @map("user_id") @db.Uuid
+  deliveryUserId     String?       @map("delivery_user_id") @db.Uuid
+  status             OrderStatus   @default(CREADO)
+  paymentMethod      PaymentMethod @map("payment_method")
+  deliveryAddress    String        @map("delivery_address") @db.VarChar(255)
+  deliveryReferences String?       @map("delivery_references") @db.VarChar(255)
+  subtotal           Decimal       @db.Decimal(10, 2)
+  taxAmount          Decimal       @map("tax_amount") @db.Decimal(10, 2)
+  total              Decimal       @db.Decimal(10, 2)
+  cashCollectedAt    DateTime?     @map("cash_collected_at") @db.Timestamptz(3)
+  deliveredAt        DateTime?     @map("delivered_at") @db.Timestamptz(3)
+  deliveryAcceptedAt DateTime?     @map("delivery_accepted_at") @db.Timestamptz(3)
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user  User        @relation(fields: [userId], references: [id], onDelete: Restrict)
-  items OrderItem[]
+  user         User        @relation("OrderCustomer", fields: [userId], references: [id], onDelete: Restrict)
+  deliveryUser User?       @relation("OrderDelivery", fields: [deliveryUserId], references: [id], onDelete: SetNull)
+  items        OrderItem[]
 
   @@index([userId])
   @@index([status])
+  @@index([deliveryUserId])
   @@map("orders")
 }
 

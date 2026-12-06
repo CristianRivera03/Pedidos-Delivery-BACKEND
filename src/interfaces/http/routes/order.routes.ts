@@ -4,6 +4,8 @@ import { authGuard } from '@interfaces/http/middlewares/auth.middleware';
 import { authorize } from '@interfaces/http/middlewares/role.middleware';
 import { validate, validateAll } from '@interfaces/http/middlewares/validate.middleware';
 import {
+  acceptOrderDeliverySchema,
+  assignOrderDeliverySchema,
   checkoutOrderSchema,
   listOrdersQuerySchema,
   orderIdParamSchema,
@@ -26,7 +28,7 @@ export function buildOrderRoutes(): Router {
    * /orders:
    *   post:
    *     summary: Checkout — crea un pedido (CUSTOMER)
-   *     description: Crea la orden de forma atómica (cabecera + detalle + descuento de inventario) y la marca como PAGADO automáticamente (CARD vía pasarela simulada, CASH contra entrega).
+   *     description: Crea la orden de forma atómica (cabecera + detalle + descuento de inventario) y la marca como CONFIRMADO automáticamente (CARD vía pasarela simulada, CASH contra entrega).
    *     tags: [Orders]
    *     security:
    *       - bearerAuth: []
@@ -167,10 +169,10 @@ export function buildOrderRoutes(): Router {
    *     summary: Actualizar el estado de un pedido (ciclo de vida)
    *     description: |
    *       Avanza el pedido en su máquina de estados finita.
-   *       - EN_PREPARACION → ADMIN o RESTAURANT
+   *       - EN_PREPARACION / LISTO → ADMIN o RESTAURANT
    *       - EN_CAMINO / ENTREGADO → ADMIN o DELIVERY
    *       - CANCELADO → ADMIN o el CUSTOMER dueño del pedido (solo antes de EN_CAMINO)
-   *       PAGADO/CREADO no son destinos válidos aquí (solo se asignan durante el checkout).
+   *       CONFIRMADO/CREADO no son destinos válidos aquí (solo se asignan durante el checkout).
    *     tags: [Orders]
    *     security:
    *       - bearerAuth: []
@@ -219,6 +221,46 @@ export function buildOrderRoutes(): Router {
     authorize('ADMIN', 'CUSTOMER', 'DELIVERY', 'RESTAURANT'),
     validateAll(updateOrderStatusSchema),
     (req, res, next) => controller.updateStatus(req, res).catch(next),
+  );
+
+  /**
+   * @openapi
+   * /orders/{id}/accept:
+   *   patch:
+   *     summary: El repartidor acepta un pedido de la bolsa
+   *     tags: [Orders]
+   *     security:
+   *       - bearerAuth: []
+   *     responses:
+   *       200:
+   *         description: Pedido aceptado
+   */
+  router.patch(
+    '/:id/accept',
+    authGuard,
+    authorize('DELIVERY'),
+    validateAll(acceptOrderDeliverySchema),
+    (req, res, next) => controller.accept(req, res).catch(next),
+  );
+
+  /**
+   * @openapi
+   * /orders/{id}/assign:
+   *   patch:
+   *     summary: ADMIN reasigna el repartidor de un pedido (respaldo)
+   *     tags: [Orders]
+   *     security:
+   *       - bearerAuth: []
+   *     responses:
+   *       200:
+   *         description: Repartidor reasignado
+   */
+  router.patch(
+    '/:id/assign',
+    authGuard,
+    authorize('ADMIN'),
+    validateAll(assignOrderDeliverySchema),
+    (req, res, next) => controller.assign(req, res).catch(next),
   );
 
   return router;

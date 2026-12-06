@@ -20,12 +20,15 @@ import { CreateProductUseCase } from '@application/usecases/product/create-produ
 import { GetProductUseCase } from '@application/usecases/product/get-product.usecase';
 import { ListProductsUseCase } from '@application/usecases/product/list-products.usecase';
 import { UpdateProductUseCase } from '@application/usecases/product/update-product.usecase';
+import { UpdateProductAvailabilityUseCase } from '@application/usecases/product/update-product-availability.usecase';
 import { DeleteProductUseCase } from '@application/usecases/product/delete-product.usecase';
 
 import { CreateOrderUseCase } from '@application/usecases/order/create-order.usecase';
 import { ListOrdersUseCase } from '@application/usecases/order/list-orders.usecase';
 import { GetOrderUseCase } from '@application/usecases/order/get-order.usecase';
 import { UpdateOrderStatusUseCase } from '@application/usecases/order/update-order-status.usecase';
+import { AcceptOrderDeliveryUseCase } from '@application/usecases/order/accept-order-delivery.usecase';
+import { AssignOrderDeliveryUseCase } from '@application/usecases/order/assign-order-delivery.usecase';
 
 import { PrismaClient } from '@infrastructure/database/prisma/prisma.client';
 import { UserPrismaRepository } from '@infrastructure/repositories/user.prisma.repository';
@@ -135,6 +138,9 @@ export function registerDependencies(): void {
   if (!container.isRegistered(USE_CASE_SYMBOLS.UpdateProductUseCase)) {
     container.registerSingleton(USE_CASE_SYMBOLS.UpdateProductUseCase, UpdateProductUseCase);
   }
+  if (!container.isRegistered(USE_CASE_SYMBOLS.UpdateProductAvailabilityUseCase)) {
+    container.registerSingleton(USE_CASE_SYMBOLS.UpdateProductAvailabilityUseCase, UpdateProductAvailabilityUseCase);
+  }
   if (!container.isRegistered(USE_CASE_SYMBOLS.DeleteProductUseCase)) {
     container.registerSingleton(USE_CASE_SYMBOLS.DeleteProductUseCase, DeleteProductUseCase);
   }
@@ -150,6 +156,12 @@ export function registerDependencies(): void {
   }
   if (!container.isRegistered(USE_CASE_SYMBOLS.UpdateOrderStatusUseCase)) {
     container.registerSingleton(USE_CASE_SYMBOLS.UpdateOrderStatusUseCase, UpdateOrderStatusUseCase);
+  }
+  if (!container.isRegistered(USE_CASE_SYMBOLS.AcceptOrderDeliveryUseCase)) {
+    container.registerSingleton(USE_CASE_SYMBOLS.AcceptOrderDeliveryUseCase, AcceptOrderDeliveryUseCase);
+  }
+  if (!container.isRegistered(USE_CASE_SYMBOLS.AssignOrderDeliveryUseCase)) {
+    container.registerSingleton(USE_CASE_SYMBOLS.AssignOrderDeliveryUseCase, AssignOrderDeliveryUseCase);
   }
 }
 

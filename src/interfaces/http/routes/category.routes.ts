@@ -46,7 +46,7 @@ export function buildCategoryRoutes(): Router {
    *       500:
    *         $ref: '#/components/responses/InternalServerError'
    *   post:
-   *     summary: Crear una nueva categoría (ADMIN o RESTAURANT)
+   *     summary: Crear una nueva categoría (solo ADMIN)
    *     tags: [Categories]
    *     security:
    *       - bearerAuth: []
@@ -111,7 +111,7 @@ export function buildCategoryRoutes(): Router {
    *       404:
    *         $ref: '#/components/responses/NotFound'
    *   patch:
-   *     summary: Actualizar una categoría (ADMIN o RESTAURANT)
+   *     summary: Actualizar una categoría (solo ADMIN)
    *     tags: [Categories]
    *     security:
    *       - bearerAuth: []
@@ -152,7 +152,7 @@ export function buildCategoryRoutes(): Router {
    *       409:
    *         $ref: '#/components/responses/Conflict'
    *   delete:
-   *     summary: Eliminar una categoría (ADMIN o RESTAURANT)
+   *     summary: Eliminar una categoría (solo ADMIN)
    *     tags: [Categories]
    *     security:
    *       - bearerAuth: []
@@ -188,7 +188,7 @@ export function buildCategoryRoutes(): Router {
   router.post(
     '/',
     authGuard,
-    authorize('ADMIN', 'RESTAURANT'),
+    authorize('ADMIN'),
     validate(createCategorySchema, 'body'),
     (req, res, next) => controller.create(req, res).catch(next),
   );
@@ -196,7 +196,7 @@ export function buildCategoryRoutes(): Router {
   router.patch(
     '/:id',
     authGuard,
-    authorize('ADMIN', 'RESTAURANT'),
+    authorize('ADMIN'),
     validateAll(updateCategorySchema),
     (req, res, next) => controller.update(req, res).catch(next),
   );
@@ -204,7 +204,7 @@ export function buildCategoryRoutes(): Router {
   router.delete(
     '/:id',
     authGuard,
-    authorize('ADMIN', 'RESTAURANT'),
+    authorize('ADMIN'),
     validate(categoryIdParamSchema, 'params'),
     (req, res, next) => controller.delete(req, res).catch(next),
   );

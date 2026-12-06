@@ -61,6 +61,15 @@ export class ProductInMemoryRepository implements ProductRepository {
     return product;
   }
 
+  public async setAvailability(id: string, isAvailable: boolean): Promise<Product | null> {
+    const product = this.products.get(id);
+    if (!product || product.isDeleted()) {
+      return null;
+    }
+    product.setAvailability(isAvailable);
+    return product;
+  }
+
   public async delete(id: string): Promise<void> {
     const product = this.products.get(id);
     if (product) {
