@@ -82,8 +82,9 @@ model Product {
 
 enum OrderStatus {
   CREADO
-  PAGADO
+  CONFIRMADO
   EN_PREPARACION
+  LISTO
   EN_CAMINO
   ENTREGADO
   CANCELADO

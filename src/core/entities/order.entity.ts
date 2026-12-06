@@ -2,19 +2,33 @@ import { Uuid } from '@core/value-objects/uuid.value-object';
 import { ValidationError } from '@core/errors/validation.error';
 import { OrderItem } from '@core/entities/order-item.entity';
 
-export type OrderStatus = 'CREADO' | 'PAGADO' | 'EN_PREPARACION' | 'EN_CAMINO' | 'ENTREGADO' | 'CANCELADO';
+export type OrderStatus =
+  | 'CREADO'
+  | 'CONFIRMADO'
+  | 'EN_PREPARACION'
+  | 'LISTO'
+  | 'EN_CAMINO'
+  | 'ENTREGADO'
+  | 'CANCELADO';
 export type PaymentMethod = 'CARD' | 'CASH';
 
 export const IVA_RATE = 0.13;
 
-const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  CREADO: ['PAGADO', 'CANCELADO'],
-  PAGADO: ['EN_PREPARACION', 'CANCELADO'],
-  EN_PREPARACION: ['EN_CAMINO', 'CANCELADO'],
+export const ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+  CREADO: ['CONFIRMADO', 'CANCELADO'],
+  CONFIRMADO: ['EN_PREPARACION', 'CANCELADO'],
+  EN_PREPARACION: ['LISTO', 'CANCELADO'],
+  LISTO: ['EN_CAMINO', 'CANCELADO'],
   EN_CAMINO: ['ENTREGADO'],
   ENTREGADO: [],
   CANCELADO: [],
 };
+
+export const KITCHEN_STATUSES: OrderStatus[] = ['CONFIRMADO', 'EN_PREPARACION', 'LISTO'];
+export const ASSIGNABLE_STATUSES: OrderStatus[] = ['CONFIRMADO', 'EN_PREPARACION', 'LISTO'];
+export const CUSTOMER_CANCELLABLE_STATUSES: OrderStatus[] = ['CONFIRMADO'];
+export const ACTIVE_STATUSES: OrderStatus[] = ['CONFIRMADO', 'EN_PREPARACION', 'LISTO', 'EN_CAMINO'];
+export const DELIVERY_POOL_STATUSES: OrderStatus[] = ['CONFIRMADO', 'EN_PREPARACION', 'LISTO'];
 
 export interface OrderProps {
   id: Uuid;

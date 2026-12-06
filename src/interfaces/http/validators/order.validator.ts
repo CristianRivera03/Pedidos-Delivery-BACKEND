@@ -29,7 +29,7 @@ export const checkoutOrderSchema = z.object({
 export const listOrdersQuerySchema = z.object({
   query: z.object({
     status: z
-      .enum(['CREADO', 'PAGADO', 'EN_PREPARACION', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO'])
+      .enum(['CREADO', 'CONFIRMADO', 'EN_PREPARACION', 'LISTO', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO'])
       .optional(),
     userId: z.string().uuid('ID de usuario inválido').optional(),
     page: z
@@ -48,8 +48,8 @@ export const updateOrderStatusSchema = z.object({
     id: z.string().uuid('ID de pedido inválido (debe ser UUID)'),
   }),
   body: z.object({
-    // CREADO y PAGADO se excluyen a propósito: solo se asignan durante el checkout.
-    status: z.enum(['EN_PREPARACION', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO'], {
+    // CREADO y CONFIRMADO se excluyen a propósito: solo se asignan durante el checkout.
+    status: z.enum(['EN_PREPARACION', 'LISTO', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO'], {
       errorMap: () => ({ message: 'Estado inválido' }),
     }),
   }),

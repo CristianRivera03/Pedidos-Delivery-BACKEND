@@ -26,7 +26,7 @@ export function buildOrderRoutes(): Router {
    * /orders:
    *   post:
    *     summary: Checkout — crea un pedido (CUSTOMER)
-   *     description: Crea la orden de forma atómica (cabecera + detalle + descuento de inventario) y la marca como PAGADO automáticamente (CARD vía pasarela simulada, CASH contra entrega).
+   *     description: Crea la orden de forma atómica (cabecera + detalle + descuento de inventario) y la marca como CONFIRMADO automáticamente (CARD vía pasarela simulada, CASH contra entrega).
    *     tags: [Orders]
    *     security:
    *       - bearerAuth: []
@@ -167,10 +167,10 @@ export function buildOrderRoutes(): Router {
    *     summary: Actualizar el estado de un pedido (ciclo de vida)
    *     description: |
    *       Avanza el pedido en su máquina de estados finita.
-   *       - EN_PREPARACION → ADMIN o RESTAURANT
+   *       - EN_PREPARACION / LISTO → ADMIN o RESTAURANT
    *       - EN_CAMINO / ENTREGADO → ADMIN o DELIVERY
    *       - CANCELADO → ADMIN o el CUSTOMER dueño del pedido (solo antes de EN_CAMINO)
-   *       PAGADO/CREADO no son destinos válidos aquí (solo se asignan durante el checkout).
+   *       CONFIRMADO/CREADO no son destinos válidos aquí (solo se asignan durante el checkout).
    *     tags: [Orders]
    *     security:
    *       - bearerAuth: []

@@ -67,6 +67,27 @@ export class CreateOrderUseCase {
       items: lines,
     });
 
+    // CASH: pago contra entrega, se confirma de una vez, en una sola escritura.
+    if (input.paymentMethod === 'CASH') {
+      order.transitionTo('CONFIRMADO');
+
+      const persisted = await this.orderRepository.createWithStockDeduction(order);
+
+      // Observabilidad: pedido creado.
+      this.logger.info('order.created', {
+        event: 'order.created',
+        orderId: persisted.getId().getValue(),
+        userId: input.userId,
+        status: persisted.getStatus(),
+        paymentMethod: persisted.getPaymentMethod(),
+        itemsCount: input.items.length,
+        total: persisted.getTotal(),
+      });
+
+      return persisted;
+    }
+
+    // CARD: se persiste en CREADO, se cobra, y luego se confirma. La reversión del rechazo llega en C3.
     const persisted = await this.orderRepository.createWithStockDeduction(order);
 
     // Observabilidad: pedido creado.
@@ -80,28 +101,25 @@ export class CreateOrderUseCase {
       total: persisted.getTotal(),
     });
 
-    // El cobro se realiza fuera de la transacción de DB.
-    if (persisted.getPaymentMethod() === 'CARD') {
-      const result = await this.paymentService.charge(persisted.getTotal());
+    const result = await this.paymentService.charge(persisted.getTotal());
 
-      if (!result.success) {
-        // Observabilidad: pago rechazado.
-        this.logger.warn('order.payment_rejected', {
-          event: 'order.payment_rejected',
-          orderId: persisted.getId().getValue(),
-          userId: input.userId,
-          status: persisted.getStatus(),
-          paymentMethod: 'CARD',
-          reason: 'payment_rejected',
-        });
+    if (!result.success) {
+      // Observabilidad: pago rechazado.
+      this.logger.warn('order.payment_rejected', {
+        event: 'order.payment_rejected',
+        orderId: persisted.getId().getValue(),
+        userId: input.userId,
+        status: persisted.getStatus(),
+        paymentMethod: 'CARD',
+        reason: 'payment_rejected',
+      });
 
-        throw new ValidationError('Pago con tarjeta rechazado');
-      }
+      throw new ValidationError('Pago con tarjeta rechazado');
     }
 
     const previousStatus = persisted.getStatus();
 
-    persisted.transitionTo('PAGADO');
+    persisted.transitionTo('CONFIRMADO');
 
     const updatedOrder = await this.orderRepository.update(persisted);
 

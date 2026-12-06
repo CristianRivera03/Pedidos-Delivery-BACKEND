@@ -44,41 +44,44 @@ Línea de pedido **congelada** en el momento de la compra — el nombre y precio
 ```mermaid
 stateDiagram-v2
     [*] --> CREADO
-    CREADO --> PAGADO: automático en el checkout
+    CREADO --> CONFIRMADO: automático en el checkout
     CREADO --> CANCELADO: cliente o ADMIN
-    PAGADO --> EN_PREPARACION: RESTAURANT o ADMIN
-    PAGADO --> CANCELADO: cliente o ADMIN
-    EN_PREPARACION --> EN_CAMINO: DELIVERY o ADMIN
+    CONFIRMADO --> EN_PREPARACION: RESTAURANT o ADMIN
+    CONFIRMADO --> CANCELADO: cliente o ADMIN
+    EN_PREPARACION --> LISTO: RESTAURANT o ADMIN
     EN_PREPARACION --> CANCELADO: cliente o ADMIN
+    LISTO --> EN_CAMINO: DELIVERY o ADMIN
+    LISTO --> CANCELADO: cliente o ADMIN
     EN_CAMINO --> ENTREGADO: DELIVERY o ADMIN
     ENTREGADO --> [*]
     CANCELADO --> [*]
 ```
 
-`CREADO` existe solo como transición interna instantánea — al llamar `POST /orders`, el pedido ya vuelve como `PAGADO` en la misma respuesta. No es posible volver a un estado anterior, y **no se puede cancelar después de `EN_CAMINO`** (el repartidor ya salió con el pedido).
+`CREADO` existe solo como transición interna instantánea — al llamar `POST /orders`, el pedido ya vuelve como `CONFIRMADO` en la misma respuesta. No es posible volver a un estado anterior, y **no se puede cancelar después de `EN_CAMINO`** (el repartidor ya salió con el pedido).
 
 ### Tabla de transiciones y quién puede dispararlas
 
 | De → A | Quién |
 |---|---|
-| `CREADO → PAGADO` | Automático (checkout) |
-| `PAGADO → EN_PREPARACION` | `ADMIN` o `RESTAURANT` |
-| `EN_PREPARACION → EN_CAMINO` | `ADMIN` o `DELIVERY` |
+| `CREADO → CONFIRMADO` | Automático (checkout) |
+| `CONFIRMADO → EN_PREPARACION` | `ADMIN` o `RESTAURANT` |
+| `EN_PREPARACION → LISTO` | `ADMIN` o `RESTAURANT` |
+| `LISTO → EN_CAMINO` | `ADMIN` o `DELIVERY` |
 | `EN_CAMINO → ENTREGADO` | `ADMIN` o `DELIVERY` |
-| `CREADO/PAGADO/EN_PREPARACION → CANCELADO` | `ADMIN`, o el `CUSTOMER` dueño del pedido |
+| `CREADO/CONFIRMADO/EN_PREPARACION/LISTO → CANCELADO` | `ADMIN`, o el `CUSTOMER` dueño del pedido |
 
-`PAGADO` **nunca** se puede setear manualmente vía `PATCH /orders/:id/status` — el API lo rechaza con 400. Solo se asigna automáticamente en el checkout.
+`CONFIRMADO` (antes `PAGADO`) **nunca** se puede setear manualmente vía `PATCH /orders/:id/status` — el API lo rechaza con 400. Solo se asigna automáticamente en el checkout.
 
 ## 4. Flujo de pago
 
 El cliente elige `paymentMethod` en el body del checkout:
 
-- **`CARD`**: se simula una pasarela de pago (autoriza el cobro internamente) y el pedido pasa a `PAGADO` de inmediato. `cashCollectedAt` queda `null` para siempre en este pedido.
-- **`CASH`** (contra entrega): no hay cobro previo — el pedido también pasa a `PAGADO` de inmediato (significa "pedido confirmado", no "dinero en mano"). El dinero se cobra físicamente cuando el repartidor entrega el pedido: en ese momento, al hacer `PATCH /orders/:id/status { "status": "ENTREGADO" }`, el backend **setea `cashCollectedAt` automáticamente**. Esto le sirve al admin para conciliar cuánto efectivo debe rendir cada repartidor.
+- **`CARD`**: se simula una pasarela de pago (autoriza el cobro internamente) y el pedido pasa a `CONFIRMADO` de inmediato. `cashCollectedAt` queda `null` para siempre en este pedido.
+- **`CASH`** (contra entrega): no hay cobro previo — el pedido también pasa a `CONFIRMADO` de inmediato (una sola escritura, sin pasar por `CREADO` en la base de datos) ("confirmado" significa "pedido aceptado", no "dinero en mano"). El dinero se cobra físicamente cuando el repartidor entrega el pedido: en ese momento, al hacer `PATCH /orders/:id/status { "status": "ENTREGADO" }`, el backend **setea `cashCollectedAt` automáticamente**. Esto le sirve al admin para conciliar cuánto efectivo debe rendir cada repartidor.
 
 ## 5. Endpoints
 
-Todos bajo el prefijo `/api/v1`. Documentación interactiva completa en `/api-docs` (tag **Orders**).
+Todos bajo el prefijo `/api/v1`. Documentación interactiva completa en `/api/docs` (tag **Orders**).
 
 ### `POST /orders`
 
@@ -102,7 +105,7 @@ Checkout. Requiere rol `CUSTOMER`.
   "statusCode": 201,
   "data": {
     "id": "…",
-    "status": "PAGADO",
+    "status": "CONFIRMADO",
     "paymentMethod": "CASH",
     "cashCollectedAt": null,
     "subtotal": 10,
@@ -125,9 +128,9 @@ El dueño del pedido, o `ADMIN`/`DELIVERY`/`RESTAURANT`. `403` si un cliente int
 
 ### `PATCH /orders/:id/status`
 
-Avanza el estado. Body: `{ "status": "EN_PREPARACION" | "EN_CAMINO" | "ENTREGADO" | "CANCELADO" }`.
+Avanza el estado. Body: `{ "status": "EN_PREPARACION" | "LISTO" | "EN_CAMINO" | "ENTREGADO" | "CANCELADO" }`.
 
-Errores: `400` (transición inválida, p. ej. saltarse un paso, cancelar tras `EN_CAMINO`, o intentar `PAGADO`), `403` (rol no autorizado para esa transición o cliente cancelando un pedido ajeno), `404`.
+Errores: `400` (transición inválida, p. ej. saltarse un paso, cancelar tras `EN_CAMINO`, o intentar `CONFIRMADO`), `403` (rol no autorizado para esa transición o cliente cancelando un pedido ajeno), `404`.
 
 ## 6. Matriz de roles
 
@@ -136,7 +139,7 @@ Errores: `400` (transición inválida, p. ej. saltarse un paso, cancelar tras `E
 | Checkout (`POST /orders`) | ✅ (propio) | ❌ | ❌ | ❌ |
 | Ver sus propios pedidos | ✅ | — | — | — |
 | Ver todos los pedidos | ❌ | ✅ | ✅ | ✅ |
-| Mover a `EN_PREPARACION` | ❌ | ✅ | ❌ | ✅ |
+| Mover a `EN_PREPARACION` / `LISTO` | ❌ | ✅ | ❌ | ✅ |
 | Mover a `EN_CAMINO` / `ENTREGADO` | ❌ | ❌ | ✅ | ✅ |
 | Cancelar (`CANCELADO`) | ✅ (propio, antes de `EN_CAMINO`) | ❌ | ❌ | ✅ |
 
@@ -147,7 +150,7 @@ Errores: `400` (transición inválida, p. ej. saltarse un paso, cancelar tras `E
 ```
 Cliente                          Servidor
    │──── GET /orders/123 ───────▶│
-   │◀─── { status: "PAGADO" } ───│
+   │◀─── { status: "CONFIRMADO" } ───│
    │  (espera unos segundos)
    │──── GET /orders/123 ───────▶│
    │◀─ { status: "EN_PREPARACION" } │  ← cambió, actualiza UI
@@ -165,7 +168,7 @@ Esto sería un módulo nuevo (algo como `OrderTrackingSocket`, probablemente con
 
 ## 8. Limitaciones conocidas (fuera de alcance de esta entrega)
 
-- No hay bloqueo de fila (`SELECT ... FOR UPDATE`) a nivel de base de datos durante el checkout — bajo concurrencia extrema dos checkouts simultáneos podrían competir por el mismo stock; para el volumen de este proyecto no representa un riesgo real, pero es la mejora obvia si se lleva a producción.
+- El checkout ya protege la concurrencia del stock: el descuento es un `UPDATE ... WHERE stock >= cantidad` dentro de la misma transacción (Postgres bloquea la fila y reevalúa la condición), reforzado además por un `CHECK (stock >= 0)` a nivel de base de datos. Dos checkouts simultáneos sobre el mismo producto nunca pueden sobrevender.
 - Si el cobro simulado con `CARD` fallara después de ya haberse descontado el stock, no hay una compensación automática (no se le regresa el stock al producto). No ocurre en la práctica porque la pasarela simulada siempre autoriza montos positivos, pero quedaría pendiente si en el futuro se integra una pasarela real que sí pueda rechazar cobros.
 - No existe "repartidor asignado" a un pedido — cualquier usuario con rol `DELIVERY` puede tomar y mover cualquier pedido en cola.
 - No hay seguimiento de ubicación en vivo todavía (ver sección 7) — es la siguiente fase planeada, no parte de esta entrega.

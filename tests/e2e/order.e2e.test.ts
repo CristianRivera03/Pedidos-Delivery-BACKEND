@@ -86,14 +86,14 @@ describe('Orders E2E Test Suite (RF-04/05/06/10)', () => {
   // POST /orders — CHECKOUT
   // ──────────────────────────────────────────────────────────────────────────────
   describe('POST /orders', () => {
-    it('CUSTOMER puede hacer checkout con CASH — queda PAGADO, cashCollectedAt null, stock descontado (201)', async () => {
+    it('CUSTOMER puede hacer checkout con CASH — queda CONFIRMADO, cashCollectedAt null, stock descontado (201)', async () => {
       const res = await request(app)
         .post('/api/v1/orders')
         .set('Authorization', `Bearer ${customerToken}`)
         .send(validCheckoutBody());
 
       expect(res.status).toBe(201);
-      expect(res.body.data.status).toBe('PAGADO');
+      expect(res.body.data.status).toBe('CONFIRMADO');
       expect(res.body.data.paymentMethod).toBe('CASH');
       expect(res.body.data.cashCollectedAt).toBeNull();
       expect(res.body.data.subtotal).toBe(10);
@@ -106,14 +106,14 @@ describe('Orders E2E Test Suite (RF-04/05/06/10)', () => {
       expect(productRes.body.data.stock).toBe(8);
     });
 
-    it('CUSTOMER puede hacer checkout con CARD — queda PAGADO, cashCollectedAt null (201)', async () => {
+    it('CUSTOMER puede hacer checkout con CARD — queda CONFIRMADO, cashCollectedAt null (201)', async () => {
       const res = await request(app)
         .post('/api/v1/orders')
         .set('Authorization', `Bearer ${customerToken}`)
         .send(validCheckoutBody({ paymentMethod: 'CARD' }));
 
       expect(res.status).toBe(201);
-      expect(res.body.data.status).toBe('PAGADO');
+      expect(res.body.data.status).toBe('CONFIRMADO');
       expect(res.body.data.paymentMethod).toBe('CARD');
       expect(res.body.data.cashCollectedAt).toBeNull();
     });
@@ -318,7 +318,7 @@ describe('Orders E2E Test Suite (RF-04/05/06/10)', () => {
       return res.body.data.id as string;
     }
 
-    it('RESTAURANT puede mover PAGADO -> EN_PREPARACION (200)', async () => {
+    it('RESTAURANT puede mover CONFIRMADO -> EN_PREPARACION (200)', async () => {
       const orderId = await createOrder(customerToken);
       const res = await request(app)
         .patch(`/api/v1/orders/${orderId}/status`)
@@ -329,7 +329,7 @@ describe('Orders E2E Test Suite (RF-04/05/06/10)', () => {
       expect(res.body.data.status).toBe('EN_PREPARACION');
     });
 
-    it('ADMIN también puede mover PAGADO -> EN_PREPARACION (200)', async () => {
+    it('ADMIN también puede mover CONFIRMADO -> EN_PREPARACION (200)', async () => {
       const orderId = await createOrder(customerToken);
       const res = await request(app)
         .patch(`/api/v1/orders/${orderId}/status`)
@@ -351,12 +351,47 @@ describe('Orders E2E Test Suite (RF-04/05/06/10)', () => {
       }
     });
 
-    it('DELIVERY puede mover EN_PREPARACION -> EN_CAMINO (200); RESTAURANT y CUSTOMER no (403)', async () => {
+    it('RESTAURANT puede mover EN_PREPARACION -> LISTO (200)', async () => {
       const orderId = await createOrder(customerToken);
       await request(app)
         .patch(`/api/v1/orders/${orderId}/status`)
         .set('Authorization', `Bearer ${restaurantToken}`)
         .send({ status: 'EN_PREPARACION' });
+
+      const res = await request(app)
+        .patch(`/api/v1/orders/${orderId}/status`)
+        .set('Authorization', `Bearer ${restaurantToken}`)
+        .send({ status: 'LISTO' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.status).toBe('LISTO');
+    });
+
+    it('EN_PREPARACION -> EN_CAMINO es inválido (400)', async () => {
+      const orderId = await createOrder(customerToken);
+      await request(app)
+        .patch(`/api/v1/orders/${orderId}/status`)
+        .set('Authorization', `Bearer ${restaurantToken}`)
+        .send({ status: 'EN_PREPARACION' });
+
+      const res = await request(app)
+        .patch(`/api/v1/orders/${orderId}/status`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'EN_CAMINO' });
+
+      expect(res.status).toBe(400);
+    });
+
+    it('DELIVERY puede mover LISTO -> EN_CAMINO (200); RESTAURANT y CUSTOMER no (403)', async () => {
+      const orderId = await createOrder(customerToken);
+      await request(app)
+        .patch(`/api/v1/orders/${orderId}/status`)
+        .set('Authorization', `Bearer ${restaurantToken}`)
+        .send({ status: 'EN_PREPARACION' });
+      await request(app)
+        .patch(`/api/v1/orders/${orderId}/status`)
+        .set('Authorization', `Bearer ${restaurantToken}`)
+        .send({ status: 'LISTO' });
 
       const forbidden1 = await request(app)
         .patch(`/api/v1/orders/${orderId}/status`)
@@ -386,6 +421,10 @@ describe('Orders E2E Test Suite (RF-04/05/06/10)', () => {
         .send({ status: 'EN_PREPARACION' });
       await request(app)
         .patch(`/api/v1/orders/${orderId}/status`)
+        .set('Authorization', `Bearer ${restaurantToken}`)
+        .send({ status: 'LISTO' });
+      await request(app)
+        .patch(`/api/v1/orders/${orderId}/status`)
         .set('Authorization', `Bearer ${deliveryToken}`)
         .send({ status: 'EN_CAMINO' });
 
@@ -407,6 +446,10 @@ describe('Orders E2E Test Suite (RF-04/05/06/10)', () => {
         .send({ status: 'EN_PREPARACION' });
       await request(app)
         .patch(`/api/v1/orders/${orderId}/status`)
+        .set('Authorization', `Bearer ${restaurantToken}`)
+        .send({ status: 'LISTO' });
+      await request(app)
+        .patch(`/api/v1/orders/${orderId}/status`)
         .set('Authorization', `Bearer ${deliveryToken}`)
         .send({ status: 'EN_CAMINO' });
 
@@ -419,7 +462,7 @@ describe('Orders E2E Test Suite (RF-04/05/06/10)', () => {
       expect(res.body.data.cashCollectedAt).toBeNull();
     });
 
-    it('el CUSTOMER dueño puede cancelar mientras está PAGADO (200)', async () => {
+    it('el CUSTOMER dueño puede cancelar mientras está CONFIRMADO (200)', async () => {
       const orderId = await createOrder(customerToken);
       const res = await request(app)
         .patch(`/api/v1/orders/${orderId}/status`)
@@ -448,6 +491,10 @@ describe('Orders E2E Test Suite (RF-04/05/06/10)', () => {
         .send({ status: 'EN_PREPARACION' });
       await request(app)
         .patch(`/api/v1/orders/${orderId}/status`)
+        .set('Authorization', `Bearer ${restaurantToken}`)
+        .send({ status: 'LISTO' });
+      await request(app)
+        .patch(`/api/v1/orders/${orderId}/status`)
         .set('Authorization', `Bearer ${deliveryToken}`)
         .send({ status: 'EN_CAMINO' });
 
@@ -459,12 +506,12 @@ describe('Orders E2E Test Suite (RF-04/05/06/10)', () => {
       expect(res.status).toBe(400);
     });
 
-    it('rechaza intentar setear PAGADO manualmente (400 — solo se asigna en checkout)', async () => {
+    it('rechaza intentar setear CONFIRMADO manualmente (400 — solo se asigna en checkout)', async () => {
       const orderId = await createOrder(customerToken);
       const res = await request(app)
         .patch(`/api/v1/orders/${orderId}/status`)
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ status: 'PAGADO' });
+        .send({ status: 'CONFIRMADO' });
 
       expect(res.status).toBe(400);
     });
@@ -494,6 +541,10 @@ describe('Orders E2E Test Suite (RF-04/05/06/10)', () => {
         .patch(`/api/v1/orders/${orderId}/status`)
         .set('Authorization', `Bearer ${restaurantToken}`)
         .send({ status: 'EN_PREPARACION' });
+      await request(app)
+        .patch(`/api/v1/orders/${orderId}/status`)
+        .set('Authorization', `Bearer ${restaurantToken}`)
+        .send({ status: 'LISTO' });
       await request(app)
         .patch(`/api/v1/orders/${orderId}/status`)
         .set('Authorization', `Bearer ${deliveryToken}`)

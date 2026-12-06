@@ -76,9 +76,10 @@ export class UpdateOrderStatusUseCase {
 
     switch (targetStatus) {
       case 'EN_PREPARACION':
+      case 'LISTO':
         if (requester.role !== 'RESTAURANT') {
           throw new ForbiddenError(
-            'Solo ADMIN o RESTAURANT pueden mover un pedido a EN_PREPARACION',
+            'Solo ADMIN o RESTAURANT pueden mover un pedido a EN_PREPARACION o LISTO',
           );
         }
         return;
