@@ -170,14 +170,8 @@ async function configSecrets(existing) {
   }
 
   // Admin password
-  if (existing.SEED_ADMIN_PASSWORD && existing.SEED_ADMIN_PASSWORD !== 'Admin123!') {
-    info(`SEED_ADMIN_PASSWORD ya configurado`);
-  } else {
-    const custom = await confirm('¿Custom password para admin del seed?', false);
-    if (custom) {
-      config.SEED_ADMIN_PASSWORD = await promptSecret('SEED_ADMIN_PASSWORD (mín 8 chars)');
-    }
-  }
+  // Seed configuration
+info('Para ejecutar el seed, configura las cuatro variables SEED_ADMIN_* en tu .env privado.');
 
   return config;
 }
@@ -239,7 +233,7 @@ async function runSeed(migrationsRan) {
     return;
   }
 
-  if (await confirm('¿Cargar datos iniciales (admin user)?', true)) {
+  if (await confirm('¿Cargar seed local con datos previamente configurados?', false)) {
     await exec('npm', ['run', 'prisma:seed']);
     success('Seed cargado');
   } else {
