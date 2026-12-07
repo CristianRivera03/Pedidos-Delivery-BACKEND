@@ -11,9 +11,8 @@ import { ConflictError } from '@core/errors/conflict.error';
 import { ValidationError } from '@core/errors/validation.error';
 import { Uuid } from '@core/value-objects/uuid.value-object';
 import { REPOSITORY_SYMBOLS, SERVICE_SYMBOLS } from '@infrastructure/config/di/symbols';
-import { OrderMapper } from '@application/mappers/order.mapper';
 import { OrderCreatedPayload } from '@application/realtime/realtime-events';
-import { orderAudience } from '@application/realtime/order-audience';
+import { publishOrderEvent } from '@application/realtime/publish-order-event';
 import { publishProductAvailability } from '@application/realtime/publish-product-availability';
 
 export interface CreateOrderInput {
@@ -40,7 +39,8 @@ export class CreateOrderUseCase {
   ) {}
 
   private async emitOrderCreated(order: Order): Promise<void> {
-    this.events.publish<OrderCreatedPayload>('order:created', OrderMapper.toDto(order), orderAudience(order));
+    publishOrderEvent<OrderCreatedPayload>(this.events, 'order:created', order, (dto) => dto);
+
     await publishProductAvailability(
       this.productRepository,
       this.events,
@@ -54,7 +54,6 @@ export class CreateOrderUseCase {
       throw new ValidationError('El pedido debe tener al menos un producto');
     }
 
-    // Pre-validación antes de la transacción.
     const lines = [];
 
     for (const item of input.items) {
@@ -65,7 +64,9 @@ export class CreateOrderUseCase {
       }
 
       if (!product.isAvailable()) {
-        throw new ConflictError(`El producto '${product.getName()}' está agotado`);
+        throw new ConflictError(
+          `El producto '${product.getName()}' está agotado`,
+        );
       }
 
       if (product.getStock() < item.quantity) {
@@ -90,17 +91,19 @@ export class CreateOrderUseCase {
       items: lines,
     });
 
-    // CASH: pago contra entrega, se confirma de una vez, en una sola escritura.
+    // CASH: pago contra entrega.
     if (input.paymentMethod === 'CASH') {
       order.transitionTo('CONFIRMADO');
 
-      const persisted = await this.orderRepository.createWithStockDeduction(order);
+      const persisted =
+        await this.orderRepository.createWithStockDeduction(order);
 
       // Observabilidad: pedido creado.
       this.logger.info('order.created', {
         event: 'order.created',
         orderId: persisted.getId().getValue(),
         userId: input.userId,
+        customerId: input.userId,
         status: persisted.getStatus(),
         paymentMethod: persisted.getPaymentMethod(),
         itemsCount: input.items.length,
@@ -112,14 +115,15 @@ export class CreateOrderUseCase {
       return persisted;
     }
 
-    // CARD: se persiste en CREADO, se cobra, y luego se confirma.
-    const persisted = await this.orderRepository.createWithStockDeduction(order);
+    // CARD: se persiste, se cobra y se confirma.
+    const persisted =
+      await this.orderRepository.createWithStockDeduction(order);
 
-    // Observabilidad: pedido creado.
     this.logger.info('order.created', {
       event: 'order.created',
       orderId: persisted.getId().getValue(),
       userId: input.userId,
+      customerId: input.userId,
       status: persisted.getStatus(),
       paymentMethod: persisted.getPaymentMethod(),
       itemsCount: input.items.length,
@@ -127,8 +131,12 @@ export class CreateOrderUseCase {
     });
 
     let chargeSucceeded: boolean;
+
     try {
-      const result = await this.paymentService.charge(persisted.getTotal());
+      const result = await this.paymentService.charge(
+        persisted.getTotal(),
+      );
+
       chargeSucceeded = result.success;
     } catch {
       chargeSucceeded = false;
@@ -142,12 +150,32 @@ export class CreateOrderUseCase {
         userId: input.userId,
         status: persisted.getStatus(),
         paymentMethod: 'CARD',
+        total: persisted.getTotal(),
         reason: 'payment_rejected',
       });
 
-      // Revierte: el pedido queda CANCELADO y updateStatus devuelve el stock en la misma transacción.
       persisted.transitionTo('CANCELADO');
-      await this.orderRepository.updateStatus(persisted, 'CREADO');
+
+      const cancelled = await this.orderRepository.updateStatus(
+        persisted,
+        'CREADO',
+      );
+
+      this.logger.info('order.status_changed', {
+        event: 'order.status_changed',
+        orderId: cancelled.getId().getValue(),
+        from: 'CREADO',
+        to: cancelled.getStatus(),
+      });
+
+      this.logger.info('order.cancelled', {
+        event: 'order.cancelled',
+        orderId: cancelled.getId().getValue(),
+        from: 'CREADO',
+        restoredItems: cancelled
+          .getItems()
+          .reduce((sum, item) => sum + item.getQuantity(), 0),
+      });
 
       throw new ValidationError('Pago con tarjeta rechazado');
     }
@@ -156,12 +184,16 @@ export class CreateOrderUseCase {
 
     persisted.transitionTo('CONFIRMADO');
 
-    const updatedOrder = await this.orderRepository.updateStatus(persisted, previousStatus);
+    const updatedOrder = await this.orderRepository.updateStatus(
+      persisted,
+      previousStatus,
+    );
 
-    // Observabilidad: cambio de estado durante el checkout.
     this.logger.info('order.status_changed', {
       event: 'order.status_changed',
       orderId: updatedOrder.getId().getValue(),
+      from: previousStatus,
+      to: updatedOrder.getStatus(),
       previousStatus,
       newStatus: updatedOrder.getStatus(),
     });
