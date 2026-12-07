@@ -259,7 +259,7 @@ describe('Orders E2E Test Suite (RF-04/05/06/10, 1.15, 1.16)', () => {
       const res = await request(app)
         .post('/api/v1/orders')
         .set('Authorization', `Bearer ${customerToken}`)
-        .send(validCheckoutBody({ items: [{ productId: '00000000-0000-0000-0000-000000009999', quantity: 1 }] }));
+        .send(validCheckoutBody({ items: [{ productId: '00000000-0000-4000-8000-000000009999', quantity: 1 }] }));
       expect(res.status).toBe(404);
     });
 
@@ -486,7 +486,7 @@ describe('Orders E2E Test Suite (RF-04/05/06/10, 1.15, 1.16)', () => {
 
     it('retorna 404 si la orden no existe', async () => {
       const res = await request(app)
-        .get('/api/v1/orders/00000000-0000-0000-0000-000000009999')
+        .get('/api/v1/orders/00000000-0000-4000-8000-000000009999')
         .set('Authorization', `Bearer ${adminToken}`);
       expect(res.status).toBe(404);
     });
@@ -595,7 +595,7 @@ describe('Orders E2E Test Suite (RF-04/05/06/10, 1.15, 1.16)', () => {
     it('retorna 404 sobre un pedido inexistente', async () => {
       const driver = await createDriver();
       const res = await request(app)
-        .patch('/api/v1/orders/00000000-0000-0000-0000-000000009999/accept')
+        .patch('/api/v1/orders/00000000-0000-4000-8000-000000009999/accept')
         .set('Authorization', `Bearer ${driver.token}`);
       expect(res.status).toBe(404);
     });
@@ -666,7 +666,7 @@ describe('Orders E2E Test Suite (RF-04/05/06/10, 1.15, 1.16)', () => {
       const res = await request(app)
         .patch(`/api/v1/orders/${orderId}/assign`)
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ deliveryUserId: '00000000-0000-0000-0000-000000009999' });
+        .send({ deliveryUserId: '00000000-0000-4000-8000-000000009999' });
 
       expect(res.status).toBe(404);
     });
@@ -674,7 +674,7 @@ describe('Orders E2E Test Suite (RF-04/05/06/10, 1.15, 1.16)', () => {
     it('pedido inexistente responde 404', async () => {
       const driver = await createDriver();
       const res = await request(app)
-        .patch('/api/v1/orders/00000000-0000-0000-0000-000000009999/assign')
+        .patch('/api/v1/orders/00000000-0000-4000-8000-000000009999/assign')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ deliveryUserId: driver.id });
 
@@ -984,7 +984,7 @@ describe('Orders E2E Test Suite (RF-04/05/06/10, 1.15, 1.16)', () => {
 
     it('retorna 404 al actualizar una orden inexistente', async () => {
       const res = await request(app)
-        .patch('/api/v1/orders/00000000-0000-0000-0000-000000009999/status')
+        .patch('/api/v1/orders/00000000-0000-4000-8000-000000009999/status')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ status: 'EN_PREPARACION' });
 

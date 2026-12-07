@@ -166,7 +166,7 @@ describe('Catalog & Products E2E Test Suite (RF-03 & RF-09)', () => {
       });
 
       it('retorna 404 si la categoría no existe', async () => {
-        const res = await request(app).get('/api/v1/categories/00000000-0000-0000-0000-000000000099');
+        const res = await request(app).get('/api/v1/categories/00000000-0000-4000-8000-000000000099');
 
         expect(res.status).toBe(404);
         expect(res.body.success).toBe(false);
@@ -243,7 +243,7 @@ describe('Catalog & Products E2E Test Suite (RF-03 & RF-09)', () => {
 
       it('retorna 404 al actualizar categoría inexistente', async () => {
         const res = await request(app)
-          .patch('/api/v1/categories/00000000-0000-0000-0000-000000000099')
+          .patch('/api/v1/categories/00000000-0000-4000-8000-000000000099')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({ name: 'No existe' });
 
@@ -288,7 +288,7 @@ describe('Catalog & Products E2E Test Suite (RF-03 & RF-09)', () => {
 
       it('retorna 404 al eliminar categoría inexistente', async () => {
         const res = await request(app)
-          .delete('/api/v1/categories/00000000-0000-0000-0000-000000000099')
+          .delete('/api/v1/categories/00000000-0000-4000-8000-000000000099')
           .set('Authorization', `Bearer ${adminToken}`);
 
         expect(res.status).toBe(404);
@@ -434,7 +434,7 @@ describe('Catalog & Products E2E Test Suite (RF-03 & RF-09)', () => {
           .post('/api/v1/products')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({
-            categoryId: '00000000-0000-0000-0000-000000000099',
+            categoryId: '00000000-0000-4000-8000-000000000099',
             name: 'Categoría Inexistente',
             price: 5.0,
             stock: 10,
@@ -634,7 +634,7 @@ describe('Catalog & Products E2E Test Suite (RF-03 & RF-09)', () => {
       });
 
       it('retorna 404 si el producto no existe', async () => {
-        const res = await request(app).get('/api/v1/products/00000000-0000-0000-0000-000000000099');
+        const res = await request(app).get('/api/v1/products/00000000-0000-4000-8000-000000000099');
 
         expect(res.status).toBe(404);
         expect(res.body.success).toBe(false);
@@ -730,7 +730,7 @@ describe('Catalog & Products E2E Test Suite (RF-03 & RF-09)', () => {
 
       it('retorna 404 al actualizar producto inexistente', async () => {
         const res = await request(app)
-          .patch('/api/v1/products/00000000-0000-0000-0000-000000000099')
+          .patch('/api/v1/products/00000000-0000-4000-8000-000000000099')
           .set('Authorization', `Bearer ${adminToken}`)
           .send({ price: 9.99 });
 
@@ -821,7 +821,7 @@ describe('Catalog & Products E2E Test Suite (RF-03 & RF-09)', () => {
 
       it('retorna 404 al eliminar producto inexistente', async () => {
         const res = await request(app)
-          .delete('/api/v1/products/00000000-0000-0000-0000-000000000099')
+          .delete('/api/v1/products/00000000-0000-4000-8000-000000000099')
           .set('Authorization', `Bearer ${adminToken}`);
 
         expect(res.status).toBe(404);
