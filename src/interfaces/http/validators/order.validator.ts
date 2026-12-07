@@ -10,7 +10,7 @@ export const orderIdParamSchema = z.object({
 export const checkoutOrderSchema = z.object({
   body: z.object({
     paymentMethod: z.enum(['CARD', 'CASH'], {
-      errorMap: () => ({ message: 'El método de pago debe ser CARD o CASH' }),
+      error: 'El método de pago debe ser CARD o CASH',
     }),
     deliveryAddress: z
       .string()
@@ -57,7 +57,7 @@ export const updateOrderStatusSchema = z.object({
   body: z.object({
     // CREADO y CONFIRMADO se excluyen a propósito: solo se asignan durante el checkout.
     status: z.enum(['EN_PREPARACION', 'LISTO', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO'], {
-      errorMap: () => ({ message: 'Estado inválido' }),
+      error: 'Estado inválido',
     }),
   }),
 });

@@ -182,3 +182,24 @@ Respuesta:
 6. Controller + route + validator en `src/interfaces/http/`
 7. Registrar DI en `src/infrastructure/config/di/container.ts`
 8. Modificar `prisma/schema.prisma` si agrega modelo
+
+## Entorno de producción
+
+El sistema Pedidos Delivery cuenta con servicios desplegados en la nube para facilitar el acceso y la disponibilidad de la aplicación.
+
+| Servicio | URL |
+|---|---|
+| Frontend — Netlify | https://app-delivery-frontend.netlify.app/login |
+| Backend — Render | https://pedidos-delivery-backend.onrender.com/health |
+| Documentación Swagger | https://pedidos-delivery-backend.onrender.com/api/docs |
+
+### Continuidad operativa
+
+- [Plan de recuperación ante desastres (DRP)](docs/DRP.md)
+- [Consultas de auditoría de base de datos](docs/auditoria-demo.sql)
+- RPO objetivo: 24 horas.
+- RTO objetivo: 1 hora.
+
+### Integración y despliegue continuo
+
+El proyecto incorpora un pipeline de GitHub Actions para ejecutar análisis estático, validación de tipos, pruebas automatizadas, pruebas de integración con PostgreSQL, cobertura de código, auditoría de dependencias y construcción de imágenes Docker. El despliegue está condicionado a la aprobación de las validaciones y a la configuración autorizada del entorno de producción.
