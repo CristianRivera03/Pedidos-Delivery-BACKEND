@@ -114,7 +114,7 @@ describe('Product Availability E2E Test Suite (1.7)', () => {
 
     it('retorna 404 sobre un producto inexistente', async () => {
       const res = await request(app)
-        .patch('/api/v1/products/00000000-0000-0000-0000-000000009999/availability')
+        .patch('/api/v1/products/00000000-0000-4000-8000-000000009999/availability')
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ isAvailable: false });
       expect(res.status).toBe(404);

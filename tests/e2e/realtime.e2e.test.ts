@@ -223,7 +223,7 @@ describe('Realtime E2E Test Suite (D1: Socket.IO, auth, salas, CORS)', () => {
     it('un id inexistente devuelve NOT_FOUND', async () => {
       const socket = await connect(customerToken);
       const ack = await new Promise((resolve) =>
-        socket.emit('order:join', { orderId: '00000000-0000-0000-0000-000000009999' }, resolve),
+        socket.emit('order:join', { orderId: '00000000-0000-4000-8000-000000009999' }, resolve),
       );
       expect(ack).toEqual({ ok: false, error: 'NOT_FOUND' });
     });
